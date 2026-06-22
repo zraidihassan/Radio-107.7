@@ -1,0 +1,181 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Flash, FlashModel } from '../../core/models/flash.models';
+import { FlashService } from '../../core/services/flash.service';
+
+/**
+ * Panneau « flash info radio » :
+ *   1. POST /api/v1/flash  -> génère le flash (texte + audio)
+ *   2. lit l'audio via <audio src="/api/v1/flash/{id}/audio"> (lancé après le clic)
+ *   3. POST /api/v1/flash/{id}/broadcast  -> acquitte la diffusion
+ */
+@Component({
+  selector: 'woody-flash-panel',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section class="flash">
+      <h3>Flash info radio</h3>
+
+      @if (models().length) {
+        <label class="field">
+          <span>Modèle</span>
+          <select [value]="selectedModel()" (change)="selectedModel.set($any($event.target).value)">
+            @for (m of models(); track m.id) {
+              <option [value]="m.id">{{ m.label }}</option>
+            }
+          </select>
+        </label>
+        @if (selectedDescription(); as d) {
+          <p class="hint">{{ d }}</p>
+        }
+      }
+
+      <textarea
+        rows="2"
+        [value]="customText()"
+        (input)="customText.set($any($event.target).value)"
+        placeholder="Texte imposé (optionnel — sinon rédigé depuis les événements)"
+      ></textarea>
+
+      <div class="actions">
+        <button type="button" (click)="generate()" [disabled]="loading()">
+          {{ loading() ? 'Génération…' : 'Générer le flash' }}
+        </button>
+      </div>
+
+      @if (error(); as e) {
+        <p class="err">{{ e }}</p>
+      }
+
+      @if (flash(); as f) {
+        <div class="result">
+          <p class="text">{{ f.text }}</p>
+          <audio #player [src]="audioSrc()" controls preload="auto"></audio>
+          <div class="actions">
+            <button type="button" (click)="play()">Réécouter</button>
+            <button type="button" class="ghost" (click)="markBroadcast()" [disabled]="f.status !== 'READY'">
+              {{ f.status === 'READY' ? 'Marquer diffusé' : 'Diffusé' }}
+            </button>
+          </div>
+        </div>
+      }
+    </section>
+  `,
+  styles: [
+    `
+      .flash { max-width: 560px; margin: 0 auto; text-align: left; }
+      .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+      .field span { font-size: 0.8rem; color: var(--woody-muted); }
+      select {
+        padding: 8px 10px; border-radius: 10px; border: 1px solid var(--woody-border);
+        background: var(--woody-surface); color: var(--woody-text); font-family: inherit;
+      }
+      .hint { margin: 0 0 10px; font-size: 0.78rem; color: var(--woody-muted); line-height: 1.4; }
+      textarea {
+        width: 100%; resize: vertical; padding: 10px; border-radius: 10px;
+        border: 1px solid var(--woody-border); background: var(--woody-surface);
+        color: var(--woody-text); font-family: inherit;
+      }
+      .actions { display: flex; gap: 8px; margin-top: 10px; }
+      button {
+        border: none; background: var(--woody-accent); color: #fff;
+        border-radius: 10px; padding: 8px 14px; cursor: pointer;
+      }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      button.ghost { background: transparent; color: var(--woody-accent); border: 1px solid var(--woody-accent); }
+      .result { margin-top: 16px; }
+      .text { line-height: 1.5; }
+      audio { width: 100%; margin: 8px 0; }
+      .err { color: var(--woody-error); }
+    `,
+  ],
+})
+export class FlashPanelComponent implements OnInit {
+  private readonly flashService = inject(FlashService);
+  private readonly player = viewChild<ElementRef<HTMLAudioElement>>('player');
+
+  readonly customText = signal('');
+  readonly flash = signal<Flash | null>(null);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+
+  readonly models = signal<FlashModel[]>([]);
+  readonly selectedModel = signal<string>('');
+
+  readonly audioSrc = computed(() => {
+    const f = this.flash();
+    return f ? this.flashService.audioUrl(f.id) : '';
+  });
+
+  readonly selectedDescription = computed(
+    () => this.models().find((m) => m.id === this.selectedModel())?.description ?? '',
+  );
+
+  ngOnInit(): void {
+    this.flashService.models().subscribe({
+      next: (list) => {
+        this.models.set(list);
+        if (list.length && !this.selectedModel()) {
+          this.selectedModel.set(list[0].id);
+        }
+      },
+      error: () => {
+        /* liste indisponible : la génération utilisera le style par défaut côté serveur */
+      },
+    });
+  }
+
+  generate(): void {
+    this.loading.set(true);
+    this.error.set(null);
+    const text = this.customText().trim();
+
+    this.flashService
+      .generate({
+        text: text || undefined,
+        maxEvents: 5,
+        model: this.selectedModel() || undefined,
+      })
+      .subscribe({
+      next: (f) => {
+        this.flash.set(f);
+        this.loading.set(false);
+        // Lecture immédiate : on est dans le geste utilisateur (clic), donc play() est autorisé.
+        queueMicrotask(() => this.play());
+      },
+      error: (e) => {
+        this.error.set(e?.error?.detail ?? 'Échec de la génération du flash');
+        this.loading.set(false);
+      },
+    });
+  }
+
+  play(): void {
+    const el = this.player()?.nativeElement;
+    if (el) {
+      el.load();
+      el.play().catch(() => {
+        /* lecture auto bloquée : l'utilisateur a les contrôles <audio> */
+      });
+    }
+  }
+
+  markBroadcast(): void {
+    const f = this.flash();
+    if (!f) {
+      return;
+    }
+    this.flashService.markBroadcast(f.id).subscribe({
+      next: () => this.flash.set({ ...f, status: 'BROADCAST' }),
+    });
+  }
+}

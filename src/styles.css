@@ -1,0 +1,35 @@
+:root,
+[data-theme='light'] {
+  --woody-bg: #ffffff;
+  --woody-surface: #f4f6f8;
+  --woody-text: #1a2230;
+  --woody-muted: #6b7585;
+  --woody-border: #e1e5ea;
+  --woody-accent: #2e5496;
+  --woody-accent-soft: #e7eefb;
+  --woody-error: #b3261e;
+  --woody-error-soft: #fbe6e4;
+}
+
+[data-theme='dark'] {
+  --woody-bg: #161b22;
+  --woody-surface: #1f2630;
+  --woody-text: #e6edf3;
+  --woody-muted: #8b97a7;
+  --woody-border: #2d3540;
+  --woody-accent: #4f86d6;
+  --woody-accent-soft: #243043;
+  --woody-error: #ff7b72;
+  --woody-error-soft: #3a1f1d;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background: var(--woody-bg);
+  color: var(--woody-text);
+}
