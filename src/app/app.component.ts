@@ -4,6 +4,7 @@ import { FlashPanelComponent } from './features/flash/flash-panel.component';
 import { FlashQueueComponent } from './features/flash/flash-queue.component';
 import { ToolsPanelComponent } from './features/tools/tools-panel.component';
 import { SyncStatusComponent } from './features/tools/sync-status.component';
+import { MappingEditorComponent } from './features/mapping/mapping-editor.component';
 import { ThemeService } from './core/services/theme.service';
 
 @Component({
@@ -11,9 +12,11 @@ import { ThemeService } from './core/services/theme.service';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChatbotWidgetComponent, FlashPanelComponent, FlashQueueComponent,
-    ToolsPanelComponent, SyncStatusComponent],
+    ToolsPanelComponent, SyncStatusComponent, MappingEditorComponent],
   template: `
-    <button type="button" class="tools-btn" (click)="toolsOpen.set(true)"
+    <button type="button" class="corner-btn mapping-btn" (click)="mappingOpen.set(true)"
+            title="Mapping des sources d'ingestion" aria-label="Mapping">🔀</button>
+    <button type="button" class="corner-btn tools-btn" (click)="toolsOpen.set(true)"
             title="Outils — synchronisation des données DATEX" aria-label="Outils">🛠️</button>
 
     <main class="demo">
@@ -28,24 +31,30 @@ import { ThemeService } from './core/services/theme.service';
     @if (toolsOpen()) {
       <woody-tools-panel (close)="toolsOpen.set(false)" />
     }
+    @if (mappingOpen()) {
+      <woody-mapping-editor (close)="mappingOpen.set(false)" />
+    }
   `,
   styles: [
     `
       .demo { max-width: 720px; margin: 12vh auto; padding: 0 24px; text-align: center; }
       .demo h1 { font-size: 2.4rem; color: var(--woody-accent); margin-bottom: 8px; }
       .demo p { color: var(--woody-muted); line-height: 1.6; }
-      .tools-btn {
-        position: fixed; top: 16px; right: 16px; z-index: 40;
+      .corner-btn {
+        position: fixed; top: 16px; z-index: 40;
         width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer;
         background: var(--woody-accent); color: #fff; font-size: 1.1rem;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
       }
-      .tools-btn:hover { filter: brightness(1.08); }
+      .corner-btn:hover { filter: brightness(1.08); }
+      .tools-btn { right: 16px; }
+      .mapping-btn { right: 66px; }
     `,
   ],
 })
 export class AppComponent {
   protected readonly toolsOpen = signal(false);
+  protected readonly mappingOpen = signal(false);
   // Initialise le thème dès le démarrage.
   private readonly theme = inject(ThemeService);
 }
