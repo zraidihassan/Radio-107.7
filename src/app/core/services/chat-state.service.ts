@@ -4,6 +4,7 @@ import { ChatService } from './chat.service';
 import { EventService } from './event.service';
 import { RagService } from './rag.service';
 import { ReportService } from './report.service';
+import { randomUuid } from '../utils/uuid';
 
 /** État réactif du chat, basé sur les Angular Signals. */
 @Injectable({ providedIn: 'root' })
@@ -13,7 +14,7 @@ export class ChatStateService {
   private readonly ragService = inject(RagService);
   private readonly reportService = inject(ReportService);
 
-  private readonly sessionId = crypto.randomUUID();
+  private readonly sessionId = randomUuid();
 
   // État privé
   private readonly _messages = signal<ChatMessage[]>([]);
