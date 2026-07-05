@@ -87,6 +87,7 @@ export class ChatInputComponent {
   /** Commandes proposées quand la saisie commence par « / ». */
   private readonly commands: Command[] = [
     { cmd: '/rapport', desc: 'Générer un rapport PDF des situations en cours' },
+    { cmd: '/event', desc: 'Rapport détaillé d’un événement (cycle de vie + voies) — /event <ID>' },
     { cmd: '/purge', desc: 'Vider tous les événements en cours' },
     { cmd: '/purge-docs', desc: 'Vider la base documentaire RAG (documents indexés)' },
   ];

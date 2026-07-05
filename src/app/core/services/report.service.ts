@@ -17,6 +17,13 @@ export class ReportService {
     return this.http.get(`${this.base}/reports/traffic`, { params, responseType: 'blob' });
   }
 
+  /** Rapport détaillé PDF du cycle de vie d'un événement (frise + voies 2D). */
+  eventReport(id: string): Observable<Blob> {
+    return this.http.get(`${this.base}/events/${encodeURIComponent(id)}/report`, {
+      responseType: 'blob',
+    });
+  }
+
   /** Déclenche le téléchargement d'un blob dans le navigateur. */
   download(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
