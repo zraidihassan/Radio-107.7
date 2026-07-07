@@ -1,11 +1,15 @@
-/** Synchronisation des fichiers DATEX d'entrée depuis un host distant (rsync). */
+/** Synchronisation des fichiers DATEX d'entrée depuis une source distante (SFTP ou HTTP). */
+
+export type SyncSourceType = 'SFTP' | 'HTTP';
 
 export interface SyncConfig {
   name: string;            // plateforme : rec / dev / prod
-  host: string;
-  port: number;
-  user: string;
-  remoteDir: string;
+  sourceType: SyncSourceType; // SFTP (SSH distant) ou HTTP (ex. Bison Futé ouvert)
+  host: string;            // SFTP
+  port: number;            // SFTP
+  user: string;            // SFTP
+  remoteDir: string;       // SFTP
+  baseUrl: string;         // HTTP : URL de base (index.txt / content.xml / <seq>.xml)
   startSequence: number;   // ex. 1000 (pour 1000.xml)
   lastSequence: number | null;
   enabled: boolean;
@@ -20,11 +24,13 @@ export interface SyncConfig {
 
 export interface SyncConfigRequest {
   name: string;
+  sourceType: SyncSourceType;
   host: string;
   port: number;
   user: string;
   password?: string;       // vide ⇒ on conserve l'existant
   remoteDir: string;
+  baseUrl: string;
   startSequence: number;
   enabled: boolean;
   pollSeconds: number;

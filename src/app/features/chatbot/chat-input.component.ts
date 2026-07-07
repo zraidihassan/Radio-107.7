@@ -120,9 +120,13 @@ export class ChatInputComponent {
       return;
     }
     event.preventDefault();
-    // Si la palette propose des commandes, Entrée valide la première.
+    // La palette n'auto-complète que si on tape ENCORE le nom de la commande :
+    // pas d'argument saisi (aucune espace) et le texte n'est pas déjà une commande complète.
+    // Sinon on envoie le texte tel quel (ex. « /event <ID> » avec son argument).
+    const value = this.textarea.nativeElement.value.trim();
+    const hasArg = /\s/.test(value);
     const m = this.matches();
-    if (m.length) {
+    if (m.length && !hasArg && m[0].cmd !== value.toLowerCase()) {
       this.run(m[0].cmd);
       return;
     }
