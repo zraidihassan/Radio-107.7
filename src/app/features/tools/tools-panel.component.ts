@@ -64,6 +64,7 @@ interface LlmForm {
             <label class="full">Fournisseur (provider)
               <select [value]="lf().provider" (change)="setProvider($any($event.target).value)">
                 <option value="OLLAMA">Ollama (local, par défaut)</option>
+                <option value="OLLAMA_CLOUD">Ollama Cloud (modèles gratuits)</option>
                 <option value="OPENROUTER">OpenRouter (cloud)</option>
                 <option value="NVIDIA">NVIDIA (cloud)</option>
                 <option value="CUSTOM">Personnalisé (OpenAI-compatible)</option>
@@ -73,7 +74,7 @@ interface LlmForm {
             <label class="full">Modèle
               <span class="model-row">
                 <input list="llm-models" [value]="lf().model" (input)="patchL('model', $any($event.target).value)"
-                       [placeholder]="isOllama() ? 'qwen2.5:1.5b-instruct' : 'ex. meta-llama/llama-3.3-70b-instruct:free'" />
+                       [placeholder]="modelPlaceholder()" />
                 <button type="button" class="ghost sm" (click)="loadModels()" [disabled]="modelsLoading()"
                         title="Charger les modèles disponibles">{{ modelsLoading() ? '…' : '🔄' }}</button>
               </span>
@@ -125,9 +126,11 @@ interface LlmForm {
           </div>
 
           <p class="note">
-            Ollama = LLM <b>local</b> (aucune clé). OpenRouter / NVIDIA / Personnalisé = endpoints
-            <b>OpenAI-compatible</b> (<code>/chat/completions</code> + clé <code>Bearer</code>). Les embeddings RAG
-            restent gérés par Ollama. « Tester » lance une génération de contrôle.
+            Ollama = LLM <b>local</b> (aucune clé). <b>Ollama Cloud</b> = modèles hébergés
+            (<code>ollama.com/v1</code>, gratuits) — clé sur <code>ollama.com</code> ›  Settings › Keys.
+            OpenRouter / NVIDIA / Personnalisé = endpoints <b>OpenAI-compatible</b>
+            (<code>/chat/completions</code> + clé <code>Bearer</code>). Les embeddings RAG restent gérés
+            par Ollama local. « Tester » lance une génération de contrôle.
           </p>
 
           @if (llmState(); as l) {
@@ -344,6 +347,13 @@ export class ToolsPanelComponent implements OnInit {
     temperature: 0.2, maxTokens: -1, numCtx: 4096, keepAlive: '30m', timeoutSeconds: 120,
   });
   readonly isOllama = computed(() => this.lf().provider === 'OLLAMA');
+  readonly modelPlaceholder = computed(() => {
+    switch (this.lf().provider) {
+      case 'OLLAMA': return 'qwen2.5:1.5b-instruct';
+      case 'OLLAMA_CLOUD': return 'ex. gpt-oss:120b';
+      default: return 'ex. meta-llama/llama-3.3-70b-instruct:free';
+    }
+  });
   readonly llmState = signal<LlmConfig | null>(null);
   readonly apiKeySet = signal(false);
   readonly models = signal<string[]>([]);
