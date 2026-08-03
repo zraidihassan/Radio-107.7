@@ -5,6 +5,7 @@ import { FlashQueueComponent } from './features/flash/flash-queue.component';
 import { ToolsPanelComponent } from './features/tools/tools-panel.component';
 import { SyncStatusComponent } from './features/tools/sync-status.component';
 import { MappingEditorComponent } from './features/mapping/mapping-editor.component';
+import { VmsWallComponent } from './features/vms/vms-wall.component';
 import { ThemeService } from './core/services/theme.service';
 
 @Component({
@@ -12,8 +13,10 @@ import { ThemeService } from './core/services/theme.service';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChatbotWidgetComponent, FlashPanelComponent, FlashQueueComponent,
-    ToolsPanelComponent, SyncStatusComponent, MappingEditorComponent],
+    ToolsPanelComponent, SyncStatusComponent, MappingEditorComponent, VmsWallComponent],
   template: `
+    <button type="button" class="corner-btn vms-btn" (click)="vmsOpen.set(true)"
+            title="Mur PMV — panneaux à message variable" aria-label="Mur PMV">📟</button>
     <button type="button" class="corner-btn mapping-btn" (click)="mappingOpen.set(true)"
             title="Mapping des sources d'ingestion" aria-label="Mapping">🔀</button>
     <button type="button" class="corner-btn tools-btn" (click)="toolsOpen.set(true)"
@@ -34,6 +37,9 @@ import { ThemeService } from './core/services/theme.service';
     @if (mappingOpen()) {
       <woody-mapping-editor (close)="mappingOpen.set(false)" />
     }
+    @if (vmsOpen()) {
+      <woody-vms-wall (close)="vmsOpen.set(false)" />
+    }
   `,
   styles: [
     `
@@ -49,12 +55,14 @@ import { ThemeService } from './core/services/theme.service';
       .corner-btn:hover { filter: brightness(1.08); }
       .tools-btn { right: 16px; }
       .mapping-btn { right: 66px; }
+      .vms-btn { right: 116px; }
     `,
   ],
 })
 export class AppComponent {
   protected readonly toolsOpen = signal(false);
   protected readonly mappingOpen = signal(false);
+  protected readonly vmsOpen = signal(false);
   // Initialise le thème dès le démarrage.
   private readonly theme = inject(ThemeService);
 }
