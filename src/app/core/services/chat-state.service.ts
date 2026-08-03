@@ -123,14 +123,55 @@ export class ChatStateService {
       // Filtres optionnels en arguments : ex. « /rapport accidents A10 ».
       const f = this.extractFilters(raw);
       this.runReport(f.road, f.type);
+    } else if (cmd === '/event') {
+      // Rapport détaillé d'un événement : /event <ID>.
+      const id = raw.trim().split(/\s+/)[1];
+      if (!id) {
+        this.append({
+          role: 'assistant',
+          content: 'Usage : /event <ID> — ex. /event SIT-A10-2026-0001',
+          timestamp: Date.now(),
+        });
+        return;
+      }
+      this.runEventReport(id);
     } else {
       this.append({
         role: 'assistant',
         content:
-          'Commandes disponibles :\n• /purge — vider tous les événements en cours\n• /purge-docs — vider la base documentaire RAG\n• /rapport [type] [axe] — rapport PDF (ex. /rapport accidents A10)',
+          'Commandes disponibles :\n• /purge — vider tous les événements en cours\n• /purge-docs — vider la base documentaire RAG\n• /rapport [type] [axe] — rapport PDF (ex. /rapport accidents A10)\n• /event <ID> — rapport détaillé d’un événement (cycle de vie + voies)',
         timestamp: Date.now(),
       });
     }
+  }
+
+  /** Génère et télécharge le rapport détaillé PDF d'un événement (frise + voies 2D). */
+  private runEventReport(id: string): void {
+    this._isLoading.set(true);
+    this.append({
+      role: 'assistant',
+      content: `📄 Génération du rapport détaillé de l’événement ${id}…`,
+      timestamp: Date.now(),
+    });
+    this.reportService.eventReport(id).subscribe({
+      next: (blob) => {
+        this.reportService.download(blob, `rapport-event-${id}.pdf`);
+        this.append({
+          role: 'assistant',
+          content: `✅ Rapport de l’événement ${id} généré et téléchargé.`,
+          timestamp: Date.now(),
+        });
+        this._isLoading.set(false);
+      },
+      error: (err) => {
+        this._error.set(
+          err?.status === 404
+            ? `Aucun historique trouvé pour l’événement ${id}.`
+            : 'Échec de la génération du rapport de l’événement.',
+        );
+        this._isLoading.set(false);
+      },
+    });
   }
 
   /** Détecte une demande de rapport en langage libre et en extrait les filtres. */

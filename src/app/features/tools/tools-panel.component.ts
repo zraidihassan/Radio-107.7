@@ -1,25 +1,43 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { SyncService } from '../../core/services/sync.service';
-import { SyncConfig, SyncResult } from '../../core/models/sync.models';
+import { SyncConfig, SyncResult, SyncSourceType } from '../../core/models/sync.models';
+import { LlmService } from '../../core/services/llm.service';
+import { LlmConfig, LlmProvider, LlmTestResult, LLM_DEFAULT_BASE_URL } from '../../core/models/llm.models';
+import { TtsService } from '../../core/services/tts.service';
+import { TtsConfig, TtsVoice } from '../../core/models/tts.models';
 
 interface SyncForm {
   name: string;
+  sourceType: SyncSourceType;
   host: string;
   port: number;
   user: string;
   password: string;
   remoteDir: string;
+  baseUrl: string;
   startSequence: number;
   enabled: boolean;
   pollSeconds: number;
 }
 
+interface LlmForm {
+  provider: LlmProvider;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  temperature: number;
+  maxTokens: number;
+  numCtx: number;
+  keepAlive: string;
+  timeoutSeconds: number;
+}
+
 /**
- * Panneau « Tools » : configuration de la synchronisation des fichiers DATEX d'entrée
- * depuis un host distant (rsync). Plateforme, host, identifiants, dossier distant,
- * séquence de démarrage ; affiche la dernière séquence consommée et l'état.
+ * Panneau « Tools » à deux onglets : configuration du LLM de génération (provider Ollama
+ * local / OpenRouter / NVIDIA / personnalisé, URL, clé, modèle, paramètres) et de la
+ * synchronisation des fichiers DATEX d'entrée (SFTP ou HTTP).
  */
 @Component({
   selector: 'woody-tools-panel',
@@ -28,71 +46,214 @@ interface SyncForm {
   imports: [DatePipe],
   template: `
     <div class="backdrop" (click)="close.emit()"></div>
-    <div class="modal" role="dialog" aria-label="Synchronisation DATEX">
+    <div class="modal" role="dialog" aria-label="Configuration">
       <header class="head">
-        <span class="title">🛠️ Synchronisation des données DATEX</span>
+        <span class="title">🛠️ Configuration</span>
         <button type="button" class="icon" (click)="close.emit()" aria-label="Fermer">✕</button>
       </header>
 
+      <nav class="tabs">
+        <button type="button" [class.active]="tab() === 'llm'" (click)="switchTab('llm')">LLM</button>
+        <button type="button" [class.active]="tab() === 'voix'" (click)="switchTab('voix')">Voix</button>
+        <button type="button" [class.active]="tab() === 'datex'" (click)="switchTab('datex')">DATEX</button>
+      </nav>
+
       <div class="body">
-        <div class="grid">
-          <label>Plateforme
-            <select [value]="f().name" (change)="patch('name', $any($event.target).value)">
-              <option value="rec">rec</option>
-              <option value="dev">dev</option>
-              <option value="prod">prod</option>
-            </select>
-          </label>
-          <label class="sw">
-            <input type="checkbox" [checked]="f().enabled"
-                   (change)="patch('enabled', $any($event.target).checked)" />
-            Synchro activée
-          </label>
+        @if (tab() === 'llm') {
+          <div class="grid">
+            <label class="full">Fournisseur (provider)
+              <select [value]="lf().provider" (change)="setProvider($any($event.target).value)">
+                <option value="OLLAMA">Ollama (local, par défaut)</option>
+                <option value="OLLAMA_CLOUD">Ollama Cloud (modèles gratuits)</option>
+                <option value="OPENROUTER">OpenRouter (cloud)</option>
+                <option value="NVIDIA">NVIDIA (cloud)</option>
+                <option value="CUSTOM">Personnalisé (OpenAI-compatible)</option>
+              </select>
+            </label>
 
-          <label>Host
-            <input [value]="f().host" (input)="patch('host', $any($event.target).value)"
-                   placeholder="datex.exemple.fr" />
-          </label>
-          <label>Port SSH
-            <input type="number" [value]="f().port" (input)="patch('port', +$any($event.target).value)" />
-          </label>
+            <label class="full">Modèle
+              <span class="model-row">
+                <input list="llm-models" [value]="lf().model" (input)="patchL('model', $any($event.target).value)"
+                       [placeholder]="modelPlaceholder()" />
+                <button type="button" class="ghost sm" (click)="loadModels()" [disabled]="modelsLoading()"
+                        title="Charger les modèles disponibles">{{ modelsLoading() ? '…' : '🔄' }}</button>
+              </span>
+              <datalist id="llm-models">
+                @for (m of models(); track m) { <option [value]="m"></option> }
+              </datalist>
+              @if (models().length) {
+                <small class="hint">{{ models().length }} modèle(s) proposé(s){{ lf().provider === 'OPENROUTER' ? ' (gratuits)' : '' }} — commencez à taper pour filtrer</small>
+              }
+            </label>
 
-          <label>Utilisateur
-            <input [value]="f().user" (input)="patch('user', $any($event.target).value)" />
-          </label>
-          <label>Mot de passe
-            <input type="password" [value]="f().password"
-                   (input)="patch('password', $any($event.target).value)"
-                   [placeholder]="passwordSet() ? '•••••• (enregistré)' : '(clé SSH si vide)'" />
-          </label>
+            <label class="full">URL de base
+              <input [value]="lf().baseUrl" (input)="patchL('baseUrl', $any($event.target).value)"
+                     placeholder="http://localhost:11434" />
+            </label>
 
-          <label class="full">Dossier distant
-            <input [value]="f().remoteDir" (input)="patch('remoteDir', $any($event.target).value)"
-                   placeholder="/data/datex/out" />
-          </label>
+            @if (!isOllama()) {
+              <label class="full">Clé d'API
+                <input type="password" [value]="lf().apiKey"
+                       (input)="patchL('apiKey', $any($event.target).value)"
+                       [placeholder]="apiKeySet() ? '•••••• (enregistrée)' : 'sk-...'" />
+              </label>
+            }
 
-          <label>Séquence de démarrage
-            <input type="number" [value]="f().startSequence"
-                   (input)="patch('startSequence', +$any($event.target).value)" />
-          </label>
-          <label>Période (s)
-            <input type="number" [value]="f().pollSeconds"
-                   (input)="patch('pollSeconds', +$any($event.target).value)" />
-          </label>
-        </div>
+            <label>Température
+              <input type="number" step="0.1" min="0" max="2" [value]="lf().temperature"
+                     (input)="patchL('temperature', +$any($event.target).value)" />
+            </label>
+            <label>Max tokens (-1 = illimité)
+              <input type="number" [value]="lf().maxTokens"
+                     (input)="patchL('maxTokens', +$any($event.target).value)" />
+            </label>
 
-        <p class="note">
-          Les fichiers <code>NNNN.xml</code> (ex. <code>1000.xml</code>) sont consommés dans l'ordre ;
-          <code>content.xml</code> = snapshot de resynchronisation, <code>KeepAlive.xml</code> = signal de vie.
-        </p>
+            @if (isOllama()) {
+              <label>Fenêtre de contexte (num_ctx)
+                <input type="number" [value]="lf().numCtx"
+                       (input)="patchL('numCtx', +$any($event.target).value)" />
+              </label>
+              <label>Maintien en mémoire (keep_alive)
+                <input [value]="lf().keepAlive" (input)="patchL('keepAlive', $any($event.target).value)"
+                       placeholder="30m" />
+              </label>
+            }
 
-        @if (state(); as s) {
-          <div class="status">
-            <div><span>Dernière séquence consommée</span><b>{{ s.lastSequence ?? '—' }}</b></div>
-            <div><span>Dernière synchro</span><b>{{ s.lastSyncAt ? (s.lastSyncAt | date: 'short') : '—' }}</b></div>
-            <div><span>Dernier KeepAlive</span><b>{{ s.lastKeepAliveAt ? (s.lastKeepAliveAt | date: 'short') : '—' }}</b></div>
-            @if (s.lastStatus) { <div class="full"><span>État</span><b>{{ s.lastStatus }}</b></div> }
+            <label>Timeout (s)
+              <input type="number" [value]="lf().timeoutSeconds"
+                     (input)="patchL('timeoutSeconds', +$any($event.target).value)" />
+            </label>
           </div>
+
+          <p class="note">
+            Ollama = LLM <b>local</b> (aucune clé). <b>Ollama Cloud</b> = modèles hébergés
+            (<code>ollama.com/v1</code>, gratuits) — clé sur <code>ollama.com</code> ›  Settings › Keys.
+            OpenRouter / NVIDIA / Personnalisé = endpoints <b>OpenAI-compatible</b>
+            (<code>/chat/completions</code> + clé <code>Bearer</code>). Les embeddings RAG restent gérés
+            par Ollama local. « Tester » lance une génération de contrôle.
+          </p>
+
+          @if (llmState(); as l) {
+            <div class="status">
+              <div><span>Actif</span><b>{{ l.provider }} — {{ l.model }}</b></div>
+              <div><span>Clé d'API</span><b>{{ l.apiKeySet ? 'enregistrée' : '—' }}</b></div>
+            </div>
+          }
+        } @else if (tab() === 'datex') {
+          <div class="grid">
+            <label>Plateforme
+              <select [value]="f().name" (change)="patchS('name', $any($event.target).value)">
+                <option value="rec">rec</option>
+                <option value="dev">dev</option>
+                <option value="prod">prod</option>
+              </select>
+            </label>
+            <label class="sw">
+              <input type="checkbox" [checked]="f().enabled"
+                     (change)="patchS('enabled', $any($event.target).checked)" />
+              Synchro activée
+            </label>
+
+            <label class="full">Source
+              <select [value]="f().sourceType" (change)="patchS('sourceType', $any($event.target).value)">
+                <option value="SFTP">SFTP (SSH distant)</option>
+                <option value="HTTP">HTTP (flux XML, ex. Bison Futé ouvert)</option>
+              </select>
+            </label>
+
+            @if (isHttp()) {
+              <label class="full">URL de base (HTTP)
+                <input [value]="f().baseUrl" (input)="patchS('baseUrl', $any($event.target).value)"
+                       placeholder="https://tipi.bison-fute.gouv.fr/.../grt/RRN" />
+              </label>
+            } @else {
+              <label>Host
+                <input [value]="f().host" (input)="patchS('host', $any($event.target).value)"
+                       placeholder="datex.exemple.fr" />
+              </label>
+              <label>Port SSH
+                <input type="number" [value]="f().port" (input)="patchS('port', +$any($event.target).value)" />
+              </label>
+
+              <label>Utilisateur
+                <input [value]="f().user" (input)="patchS('user', $any($event.target).value)" />
+              </label>
+              <label>Mot de passe
+                <input type="password" [value]="f().password"
+                       (input)="patchS('password', $any($event.target).value)"
+                       [placeholder]="passwordSet() ? '•••••• (enregistré)' : '(clé SSH si vide)'" />
+              </label>
+
+              <label class="full">Dossier distant
+                <input [value]="f().remoteDir" (input)="patchS('remoteDir', $any($event.target).value)"
+                       placeholder="/data/datex/out" />
+              </label>
+
+              <label>Séquence de démarrage
+                <input type="number" [value]="f().startSequence"
+                       (input)="patchS('startSequence', +$any($event.target).value)" />
+              </label>
+            }
+
+            <label>Période (s)
+              <input type="number" [value]="f().pollSeconds"
+                     (input)="patchS('pollSeconds', +$any($event.target).value)" />
+            </label>
+          </div>
+
+          @if (isHttp()) {
+            <p class="note">
+              Flux HTTP : <code>index.txt</code> (séquence courante), <code>content.xml</code> (snapshot complet)
+              et deltas <code>&lt;seq&gt;.xml</code> (« coup par coup »). Au 1er passage on charge le snapshot puis
+              on suit les deltas ; si un delta a disparu (fenêtre glissante), resynchronisation via le snapshot.
+            </p>
+          } @else {
+            <p class="note">
+              SFTP : les fichiers <code>NNNN.xml</code> (ex. <code>1000.xml</code>) sont consommés dans l'ordre ;
+              <code>content.xml</code> = snapshot de resynchronisation, <code>KeepAlive.xml</code> = signal de vie.
+            </p>
+          }
+
+          @if (state(); as s) {
+            <div class="status">
+              <div><span>Dernière séquence consommée</span><b>{{ s.lastSequence ?? '—' }}</b></div>
+              <div><span>Dernière synchro</span><b>{{ s.lastSyncAt ? (s.lastSyncAt | date: 'short') : '—' }}</b></div>
+              <div><span>Dernier KeepAlive</span><b>{{ s.lastKeepAliveAt ? (s.lastKeepAliveAt | date: 'short') : '—' }}</b></div>
+              @if (s.lastStatus) { <div class="full"><span>État</span><b>{{ s.lastStatus }}</b></div> }
+            </div>
+          }
+        } @else {
+          <div class="grid">
+            <label class="full">Voix (speaker)
+              <select [value]="vf().voice" (change)="patchV('voice', $any($event.target).value)">
+                @for (v of voices(); track v.id) {
+                  <option [value]="v.id">{{ v.label }} — {{ v.gender }}</option>
+                }
+              </select>
+            </label>
+            <label>Débit
+              <select [value]="vf().rate" (change)="patchV('rate', $any($event.target).value)">
+                <option value="-10%">Lent (-10%)</option>
+                <option value="-5%">Posé (-5%)</option>
+                <option value="+0%">Normal</option>
+                <option value="+8%">Info (+8%)</option>
+                <option value="+15%">Rapide (+15%)</option>
+              </select>
+            </label>
+            <label class="sw">
+              <button type="button" class="ghost" (click)="playPreview()" [disabled]="previewing()">
+                {{ previewing() ? '⏳ génération…' : '▶ Écouter un extrait' }}
+              </button>
+            </label>
+          </div>
+          <p class="note">
+            Moteur <b>Microsoft Edge TTS</b> (voix neuronales, gratuit, nécessite Internet). Les voix
+            <b>Vivienne</b> / <b>Rémy</b> (Multilingual) sont les plus naturelles ; <b>Henri</b> a un côté
+            présentateur JT. « Écouter » génère un court extrait avec la voix et le débit choisis.
+          </p>
+          @if (ttsState(); as t) {
+            <div class="status"><div><span>Voix active</span><b>{{ t.voice }} ({{ t.rate }})</b></div></div>
+          }
         }
 
         @if (message(); as m) {
@@ -101,9 +262,17 @@ interface SyncForm {
       </div>
 
       <footer class="foot">
-        <button type="button" class="ghost" (click)="test()" [disabled]="busy()">Tester</button>
-        <button type="button" class="ghost" (click)="run()" [disabled]="busy()">Synchroniser maintenant</button>
-        <button type="button" (click)="save()" [disabled]="busy()">{{ busy() ? '…' : 'Enregistrer' }}</button>
+        @if (tab() === 'llm') {
+          <button type="button" class="ghost" (click)="testLlm()" [disabled]="busy()">Tester</button>
+          <button type="button" (click)="saveLlm()" [disabled]="busy()">{{ busy() ? '…' : 'Enregistrer' }}</button>
+        } @else if (tab() === 'voix') {
+          <button type="button" class="ghost" (click)="playPreview()" [disabled]="previewing()">▶ Écouter</button>
+          <button type="button" (click)="saveTts()" [disabled]="busy()">{{ busy() ? '…' : 'Enregistrer' }}</button>
+        } @else {
+          <button type="button" class="ghost" (click)="test()" [disabled]="busy()">Tester</button>
+          <button type="button" class="ghost" (click)="run()" [disabled]="busy()">Synchroniser maintenant</button>
+          <button type="button" (click)="save()" [disabled]="busy()">{{ busy() ? '…' : 'Enregistrer' }}</button>
+        }
       </footer>
     </div>
   `,
@@ -120,6 +289,10 @@ interface SyncForm {
         background: var(--woody-accent); color: #fff; font-weight: 600; }
       .icon { background: rgba(255,255,255,0.15); border: none; color: #fff; border-radius: 8px;
         padding: 4px 8px; cursor: pointer; }
+      .tabs { display: flex; gap: 4px; padding: 8px 12px 0; border-bottom: 1px solid var(--woody-border); }
+      .tabs button { background: transparent; border: none; border-bottom: 2px solid transparent;
+        color: var(--woody-muted); padding: 8px 14px; cursor: pointer; font-size: 0.9rem; font-weight: 600; }
+      .tabs button.active { color: var(--woody-accent); border-bottom-color: var(--woody-accent); }
       .body { padding: 16px; overflow-y: auto; }
       .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
       label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--woody-muted); }
@@ -128,6 +301,10 @@ interface SyncForm {
       input, select { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--woody-border);
         background: var(--woody-surface); color: var(--woody-text); font-family: inherit; font-size: 0.9rem; }
       label.sw input { width: auto; }
+      .model-row { display: flex; gap: 6px; align-items: stretch; }
+      .model-row input { flex: 1; }
+      button.sm { padding: 0 10px; font-size: 0.85rem; }
+      .hint { font-size: 0.72rem; color: var(--woody-muted); margin-top: 2px; }
       .note { font-size: 0.75rem; color: var(--woody-muted); margin: 12px 0 0; line-height: 1.5; }
       .note code { background: var(--woody-surface); padding: 1px 5px; border-radius: 4px; }
       .status { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px;
@@ -149,26 +326,70 @@ interface SyncForm {
 })
 export class ToolsPanelComponent implements OnInit {
   private readonly sync = inject(SyncService);
+  private readonly llm = inject(LlmService);
+  private readonly tts = inject(TtsService);
   @Output() close = new EventEmitter<void>();
 
+  readonly tab = signal<'llm' | 'datex' | 'voix'>('llm');
+
+  // --- DATEX ---
   readonly f = signal<SyncForm>({
-    name: 'rec', host: '', port: 22, user: '', password: '',
-    remoteDir: '', startSequence: 1000, enabled: false, pollSeconds: 60,
+    name: 'rec', sourceType: 'SFTP', host: '', port: 22, user: '', password: '',
+    remoteDir: '', baseUrl: '', startSequence: 1000, enabled: false, pollSeconds: 60,
   });
+  readonly isHttp = computed(() => this.f().sourceType === 'HTTP');
   readonly state = signal<SyncConfig | null>(null);
   readonly passwordSet = signal(false);
+
+  // --- LLM ---
+  readonly lf = signal<LlmForm>({
+    provider: 'OLLAMA', baseUrl: 'http://localhost:11434', apiKey: '', model: '',
+    temperature: 0.2, maxTokens: -1, numCtx: 4096, keepAlive: '30m', timeoutSeconds: 120,
+  });
+  readonly isOllama = computed(() => this.lf().provider === 'OLLAMA');
+  readonly modelPlaceholder = computed(() => {
+    switch (this.lf().provider) {
+      case 'OLLAMA': return 'qwen2.5:1.5b-instruct';
+      case 'OLLAMA_CLOUD': return 'ex. gpt-oss:120b';
+      default: return 'ex. meta-llama/llama-3.3-70b-instruct:free';
+    }
+  });
+  readonly llmState = signal<LlmConfig | null>(null);
+  readonly apiKeySet = signal(false);
+  readonly models = signal<string[]>([]);
+  readonly modelsLoading = signal(false);
+
+  // --- Voix (TTS) ---
+  readonly vf = signal<TtsConfig>({ voice: 'fr-FR-DeniseNeural', rate: '+0%' });
+  readonly voices = signal<TtsVoice[]>([]);
+  readonly ttsState = signal<TtsConfig | null>(null);
+  readonly previewing = signal(false);
+
+  // --- partagé ---
   readonly busy = signal(false);
   readonly message = signal<string | null>(null);
   readonly ok = signal(true);
 
   ngOnInit(): void {
+    this.llm.getConfig().subscribe({
+      next: (c) => { this.applyLlm(c); this.loadModels(); },
+      error: () => this.fail('Impossible de charger la configuration LLM.'),
+    });
     this.sync.getConfig().subscribe({
       next: (c) => this.applyConfig(c),
-      error: () => this.fail('Impossible de charger la configuration.'),
+      error: () => { /* onglet DATEX : silencieux au chargement */ },
     });
+    this.tts.voices().subscribe({ next: (r) => this.voices.set(r.voices ?? []) });
+    this.tts.getConfig().subscribe({ next: (c) => this.applyTts(c) });
   }
 
-  patch(key: keyof SyncForm, value: unknown): void {
+  switchTab(t: 'llm' | 'datex' | 'voix'): void {
+    this.tab.set(t);
+    this.message.set(null);
+  }
+
+  // --- DATEX ---
+  patchS(key: keyof SyncForm, value: unknown): void {
     this.f.update((v) => ({ ...v, [key]: value }) as SyncForm);
   }
 
@@ -176,18 +397,13 @@ export class ToolsPanelComponent implements OnInit {
     this.busy.set(true);
     this.message.set(null);
     this.sync.saveConfig({ ...this.f() }).subscribe({
-      next: (c) => { this.applyConfig(c); this.succeed('Configuration enregistrée.'); },
+      next: (c) => { this.applyConfig(c); this.succeed('Configuration DATEX enregistrée.'); },
       error: () => this.fail('Échec de l\'enregistrement.'),
     });
   }
 
-  test(): void {
-    this.runAction(() => this.sync.test());
-  }
-
-  run(): void {
-    this.runAction(() => this.sync.run());
-  }
+  test(): void { this.runAction(() => this.sync.test()); }
+  run(): void { this.runAction(() => this.sync.run()); }
 
   private runAction(call: () => Observable<SyncResult>): void {
     this.busy.set(true);
@@ -197,7 +413,6 @@ export class ToolsPanelComponent implements OnInit {
         this.ok.set(r.ok);
         this.message.set(r.message);
         this.busy.set(false);
-        // Rafraîchit l'état (séquence/horodatages) après une synchro.
         this.sync.getConfig().subscribe({ next: (c) => this.applyConfig(c) });
       },
       error: () => this.fail('Action impossible (backend injoignable ?).'),
@@ -208,10 +423,104 @@ export class ToolsPanelComponent implements OnInit {
     this.state.set(c);
     this.passwordSet.set(c.passwordSet);
     this.f.set({
-      name: c.name || 'rec', host: c.host || '', port: c.port || 22, user: c.user || '',
-      password: '', remoteDir: c.remoteDir || '', startSequence: c.startSequence || 1000,
+      name: c.name || 'rec', sourceType: c.sourceType === 'HTTP' ? 'HTTP' : 'SFTP',
+      host: c.host || '', port: c.port || 22, user: c.user || '',
+      password: '', remoteDir: c.remoteDir || '', baseUrl: c.baseUrl || '',
+      startSequence: c.startSequence || 1000,
       enabled: c.enabled, pollSeconds: c.pollSeconds || 60,
     });
+  }
+
+  // --- LLM ---
+  patchL(key: keyof LlmForm, value: unknown): void {
+    this.lf.update((v) => ({ ...v, [key]: value }) as LlmForm);
+  }
+
+  setProvider(provider: LlmProvider): void {
+    this.lf.update((v) => {
+      // Préremplit l'URL de base si vide ou si c'était l'URL par défaut d'un autre provider.
+      const known = Object.values(LLM_DEFAULT_BASE_URL);
+      const baseUrl = !v.baseUrl || known.includes(v.baseUrl)
+        ? LLM_DEFAULT_BASE_URL[provider] : v.baseUrl;
+      return { ...v, provider, baseUrl };
+    });
+    this.models.set([]);
+    this.loadModels();
+  }
+
+  /** Charge la liste des modèles disponibles chez le provider courant (liste déroulante). */
+  loadModels(): void {
+    this.modelsLoading.set(true);
+    this.llm.listModels({ ...this.lf() }).subscribe({
+      next: (r) => { this.models.set(r.models ?? []); this.modelsLoading.set(false); },
+      error: () => { this.models.set([]); this.modelsLoading.set(false); },
+    });
+  }
+
+  saveLlm(): void {
+    this.busy.set(true);
+    this.message.set(null);
+    this.llm.saveConfig({ ...this.lf() }).subscribe({
+      next: (c) => { this.applyLlm(c); this.succeed('Configuration LLM enregistrée.'); },
+      error: () => this.fail('Échec de l\'enregistrement LLM.'),
+    });
+  }
+
+  testLlm(): void {
+    this.busy.set(true);
+    this.message.set(null);
+    this.llm.test({ ...this.lf() }).subscribe({
+      next: (r: LlmTestResult) => {
+        this.ok.set(r.ok);
+        this.message.set(r.sampleReply ? `${r.message} — réponse : « ${r.sampleReply} »` : r.message);
+        this.busy.set(false);
+      },
+      error: () => this.fail('Test impossible (backend injoignable ?).'),
+    });
+  }
+
+  private applyLlm(c: LlmConfig): void {
+    this.llmState.set(c);
+    this.apiKeySet.set(c.apiKeySet);
+    this.lf.set({
+      provider: c.provider || 'OLLAMA', baseUrl: c.baseUrl || '', apiKey: '',
+      model: c.model || '', temperature: c.temperature ?? 0.2, maxTokens: c.maxTokens ?? -1,
+      numCtx: c.numCtx || 4096, keepAlive: c.keepAlive || '30m', timeoutSeconds: c.timeoutSeconds || 120,
+    });
+  }
+
+  // --- Voix (TTS) ---
+  patchV(key: keyof TtsConfig, value: unknown): void {
+    this.vf.update((v) => ({ ...v, [key]: value }) as TtsConfig);
+  }
+
+  saveTts(): void {
+    this.busy.set(true);
+    this.message.set(null);
+    this.tts.saveConfig({ ...this.vf() }).subscribe({
+      next: (c) => { this.applyTts(c); this.succeed('Voix enregistrée.'); },
+      error: () => this.fail('Échec de l\'enregistrement de la voix.'),
+    });
+  }
+
+  playPreview(): void {
+    this.previewing.set(true);
+    this.message.set(null);
+    this.tts.preview({ ...this.vf() }).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.play().catch(() => this.fail('Lecture audio impossible dans le navigateur.'));
+        audio.onended = () => URL.revokeObjectURL(url);
+        this.previewing.set(false);
+      },
+      error: () => { this.previewing.set(false); this.fail('Extrait indisponible (Edge TTS/Internet ?).'); },
+    });
+  }
+
+  private applyTts(c: TtsConfig): void {
+    this.ttsState.set(c);
+    this.vf.set({ voice: c.voice || 'fr-FR-DeniseNeural', rate: c.rate || '+0%' });
   }
 
   private succeed(m: string): void { this.ok.set(true); this.message.set(m); this.busy.set(false); }
