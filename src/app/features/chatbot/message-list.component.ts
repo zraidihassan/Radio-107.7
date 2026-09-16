@@ -19,7 +19,7 @@ import { TypingIndicatorComponent } from './typing-indicator.component';
     <div #scroll class="list">
       @if (!messages.length) {
         <div class="empty">
-          <p>👋 Bonjour, je suis l'assistant <strong>Vinci Autoroutes</strong>.</p>
+          <p>👋 Bonjour, je suis l'assistant <strong>Radio 107.7</strong>.</p>
           <p>Posez-moi une question sur le trafic ou vos documents.</p>
         </div>
       }

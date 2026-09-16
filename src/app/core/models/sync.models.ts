@@ -20,6 +20,14 @@ export interface SyncConfig {
   lastStatus: string | null;
   lastOk: boolean;
   lastFile: string | null;
+  /** Société de la source SFTP (vide pour le flux national DIT). */
+  sca: string | null;
+  /** Zone de diffusion retenue ; vide = aucun filtrage. */
+  radioZone: string | null;
+  /** Filtrage par zone actif ? */
+  perimeterEnabled: boolean;
+  /** Réseau annoncé dans le flash : ALL | AUTOROUTE | NATIONALE. */
+  roadFilter: string | null;
 }
 
 export interface SyncConfigRequest {
@@ -34,6 +42,10 @@ export interface SyncConfigRequest {
   startSequence: number;
   enabled: boolean;
   pollSeconds: number;
+  sca: string;
+  radioZone: string;
+  perimeterEnabled: boolean;
+  roadFilter: string;
 }
 
 export interface SyncResult {

@@ -16,7 +16,7 @@ import { DocumentsPanelComponent } from '../documents/documents-panel.component'
     <div class="window">
       <header class="head" (pointerdown)="dragStart.emit($event)">
         <div class="title">
-          <span class="dot"></span> Vinci Autoroutes
+          <span class="dot"></span> Radio 107.7
         </div>
         <div class="head-actions">
           <button type="button" class="toggle" [class.on]="state.useRag()" (click)="state.toggleRag()"
@@ -101,9 +101,9 @@ export class ChatWindowComponent {
     });
   }
 
+  /** Suggestions volontairement neutres : aucun axe nommé, l'antenne pouvant être VINCI ou SANEF. */
   protected readonly suggestions = [
     'Quels axes sont perturbés ce matin ?',
-    'Y a-t-il un accident sur l\'A86 ?',
     'Résume les incidents en cours',
     'Quels travaux sont prévus cette semaine ?',
   ];

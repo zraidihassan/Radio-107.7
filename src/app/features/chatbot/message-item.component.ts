@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { EventIconComponent } from '../../shared/event-icon.component';
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { ChatMessage } from '../../core/models/chat.models';
 
@@ -6,7 +7,7 @@ import { ChatMessage } from '../../core/models/chat.models';
   selector: 'woody-message-item',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe],
+  imports: [DatePipe, EventIconComponent],
   template: `
     <div class="row" [class.user]="message.role === 'user'">
       <div class="bubble">
@@ -16,7 +17,9 @@ import { ChatMessage } from '../../core/models/chat.models';
           <div class="sources">
             <span class="sources-title">Sources</span>
             @for (s of message.sources; track s.index) {
-              <span class="source" [title]="s.text">[{{ s.index }}]</span>
+              <span class="source" [title]="s.text">
+                <woody-event-icon [name]="s.icon ?? null" [color]="s.color ?? null" [size]="12" />[{{ s.index }}]
+              </span>
             }
           </div>
         }
@@ -42,6 +45,7 @@ import { ChatMessage } from '../../core/models/chat.models';
       }
       .row.user .bubble { background: var(--woody-accent); color: #fff; border-color: transparent; }
       .content { margin: 0; white-space: pre-wrap; line-height: 1.45; }
+      .source { display: inline-flex; align-items: center; gap: 3px; }
       .sources { margin-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
       .sources-title { font-size: 0.7rem; text-transform: uppercase; color: var(--woody-muted); }
       .source { font-size: 0.75rem; color: var(--woody-accent); cursor: help; }

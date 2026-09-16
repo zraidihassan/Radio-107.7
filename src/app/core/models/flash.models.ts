@@ -11,6 +11,8 @@ export interface Flash {
 export interface FlashRequest {
   text?: string;        // texte imposé ; sinon rédigé depuis les événements
   maxEvents?: number;
+  /** Catégories d'axes retenues pour le bulletin ; omis = toutes. */
+  roads?: string[];
   model?: string;       // id du modèle de style ; sinon style par défaut
 }
 

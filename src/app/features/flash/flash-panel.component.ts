@@ -39,6 +39,7 @@ import { FlashService } from '../../core/services/flash.service';
         }
       }
 
+
       <textarea
         rows="2"
         [value]="customText()"
@@ -142,7 +143,9 @@ export class FlashPanelComponent implements OnInit {
     this.flashService
       .generate({
         text: text || undefined,
-        maxEvents: 5,
+        // Aligné sur le contexte du chat : en deçà, le bulletin passe sous silence
+        // des événements que l'assistant, lui, cite bien.
+        maxEvents: 8,
         model: this.selectedModel() || undefined,
       })
       .subscribe({

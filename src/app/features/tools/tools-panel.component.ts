@@ -3,6 +3,8 @@ import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { SyncService } from '../../core/services/sync.service';
 import { SyncConfig, SyncResult, SyncSourceType } from '../../core/models/sync.models';
+import { NetworkService } from '../../core/services/network.service';
+import { ConcessionZone } from '../../core/models/network.models';
 import { LlmService } from '../../core/services/llm.service';
 import { LlmConfig, LlmProvider, LlmTestResult, LLM_DEFAULT_BASE_URL } from '../../core/models/llm.models';
 import { TtsService } from '../../core/services/tts.service';
@@ -17,6 +19,12 @@ interface SyncForm {
   password: string;
   remoteDir: string;
   baseUrl: string;
+  /** Périmètre de diffusion : société de la source, zone radio retenue. */
+  sca: string;
+  radioZone: string;
+  /** Interrupteurs de filtrage (section « Filtrage des événements »). */
+  perimeterEnabled: boolean;
+  roadFilter: 'ALL' | 'AUTOROUTE' | 'NATIONALE';
   startSequence: number;
   enabled: boolean;
   pollSeconds: number;
@@ -160,6 +168,57 @@ interface LlmForm {
                 <option value="HTTP">HTTP (flux XML, ex. Bison Futé ouvert)</option>
               </select>
             </label>
+
+            <!-- Périmètre de diffusion, en cascade société -> zone. La société se choisit
+                 quelle que soit la source : c'est le réseau radio dont on veut la zone.
+                 Le critère de rattachement, lui, dépend de la source (axe + PR en SFTP,
+                 département en DIT) — mais ça ne regarde pas l'utilisateur. -->
+            <!-- [selected] par option, et non [value] sur le select : les options sont
+                 rendues après l'application du binding, ce qui ferait retomber le select
+                 sur le placeholder et perdrait visuellement la valeur enregistrée. -->
+            <label>Société d'autoroute
+              <select (change)="selectSca($any($event.target).value)">
+                <option value="" [selected]="!f().sca">— choisir —</option>
+                @for (n of networks(); track n) {
+                  <option [value]="n" [selected]="n === f().sca">{{ n }}</option>
+                }
+              </select>
+            </label>
+            <label>Zone de diffusion
+              <select (change)="patchS('radioZone', $any($event.target).value)"
+                      [disabled]="!f().sca">
+                <option value="" [selected]="!f().radioZone">— {{ f().sca ? 'toutes les zones' : 'choisir une société d’abord' }} —</option>
+                @for (z of zones(); track z) {
+                  <option [value]="z" [selected]="z === f().radioZone">{{ z }}</option>
+                }
+              </select>
+            </label>
+            <label class="sw full">
+              <input type="checkbox" [checked]="f().perimeterEnabled"
+                     (change)="patchS('perimeterEnabled', $any($event.target).checked)" />
+              Filtrer par zone de diffusion
+            </label>
+
+            <label class="full">Réseau annoncé dans le flash
+              <select [value]="f().roadFilter"
+                      (change)="patchS('roadFilter', $any($event.target).value)">
+                <option value="ALL" [selected]="f().roadFilter === 'ALL'">Autoroutes et nationales</option>
+                <option value="AUTOROUTE" [selected]="f().roadFilter === 'AUTOROUTE'">Autoroutes uniquement</option>
+                <option value="NATIONALE" [selected]="f().roadFilter === 'NATIONALE'">Nationales uniquement</option>
+              </select>
+            </label>
+
+            <p class="hint full">
+              @if (f().perimeterEnabled && f().radioZone) {
+                Flash et recherche restreints à « {{ f().radioZone }} ».
+              } @else {
+                Aucune restriction de zone — tout le flux est visible.
+              }
+              @if (f().roadFilter !== 'ALL') {
+                Le flash n'annonce que les {{ f().roadFilter === 'AUTOROUTE' ? 'autoroutes' : 'nationales' }} ;
+                l'assistant, lui, voit tous les axes.
+              }
+            </p>
 
             @if (isHttp()) {
               <label class="full">URL de base (HTTP)
@@ -336,8 +395,43 @@ export class ToolsPanelComponent implements OnInit {
   readonly f = signal<SyncForm>({
     name: 'rec', sourceType: 'SFTP', host: '', port: 22, user: '', password: '',
     remoteDir: '', baseUrl: '', startSequence: 1000, enabled: false, pollSeconds: 60,
+    sca: '', radioZone: '', perimeterEnabled: false, roadFilter: 'ALL',
   });
   readonly isHttp = computed(() => this.f().sourceType === 'HTTP');
+
+  /** Référentiel des concessions : alimente la cascade société -> zone. */
+  private readonly network = inject(NetworkService);
+  readonly allZones = signal<ConcessionZone[]>([]);
+  readonly networks = computed(() =>
+    [...new Set(this.allZones().map((z) => z.network))].sort());
+  /** Zones proposées : celles de la société choisie. Aucune société ⇒ aucune zone. */
+  readonly zones = computed(() => {
+    const sca = this.f().sca;
+    return sca
+      ? this.allZones().filter((z) => z.network === sca).map((z) => z.name).sort()
+      : [];
+  });
+
+  private reloadZones(): void {
+    this.network.listZones().subscribe({ next: (z) => this.allZones.set(z) });
+  }
+
+  /**
+   * Changer de société invalide une zone qui ne lui appartient pas.
+   *
+   * Le garde-fou sur {@link allZones} est indispensable : tant que le référentiel n'est
+   * pas chargé, {@link zones} est vide et TOUTE zone paraîtrait invalide — on effacerait
+   * alors la zone enregistrée, qu'un enregistrement suivant persisterait à vide.
+   */
+  selectSca(value: string): void {
+    this.patchS('sca', value);
+    if (!this.allZones().length) {
+      return;
+    }
+    if (this.f().radioZone && !this.zones().includes(this.f().radioZone)) {
+      this.patchS('radioZone', '');
+    }
+  }
   readonly state = signal<SyncConfig | null>(null);
   readonly passwordSet = signal(false);
 
@@ -428,7 +522,11 @@ export class ToolsPanelComponent implements OnInit {
       password: '', remoteDir: c.remoteDir || '', baseUrl: c.baseUrl || '',
       startSequence: c.startSequence || 1000,
       enabled: c.enabled, pollSeconds: c.pollSeconds || 60,
+      sca: c.sca || '', radioZone: c.radioZone || '',
+      perimeterEnabled: !!c.perimeterEnabled,
+      roadFilter: (c.roadFilter as SyncForm['roadFilter']) || 'ALL',
     });
+    this.reloadZones();
   }
 
   // --- LLM ---

@@ -12,7 +12,7 @@ import { ChatWindowComponent } from './chat-window.component';
         <woody-chat-window (close)="open.set(false)" (dragStart)="startDrag($event)" />
       </div>
     } @else {
-      <button type="button" class="fab" (click)="open.set(true)" aria-label="Ouvrir l'assistant Vinci Autoroutes">
+      <button type="button" class="fab" (click)="open.set(true)" aria-label="Ouvrir l'assistant Radio 107.7">
         💬
       </button>
     }

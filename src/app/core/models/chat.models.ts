@@ -5,6 +5,10 @@ export interface Source {
   documentId: string;
   score: number;
   text: string;
+  /** Nom d'icône du type d'événement ; null pour une source documentaire. */
+  icon?: string | null;
+  /** Couleur hexadécimale liée à la gravité de l'événement. */
+  color?: string | null;
 }
 
 export interface ChatMessage {
