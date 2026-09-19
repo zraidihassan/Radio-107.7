@@ -8,6 +8,8 @@ import { MappingEditorComponent } from './features/mapping/mapping-editor.compon
 import { ZoneEditorComponent } from './features/network/zone-editor.component';
 import { VmsWallComponent } from './features/vms/vms-wall.component';
 import { ThemeService } from './core/services/theme.service';
+import { AuthService } from './core/services/auth.service';
+import { LoginComponent } from './features/auth/login.component';
 
 @Component({
   selector: 'woody-root',
@@ -15,8 +17,17 @@ import { ThemeService } from './core/services/theme.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChatbotWidgetComponent, FlashPanelComponent, FlashQueueComponent,
     ToolsPanelComponent, SyncStatusComponent, MappingEditorComponent, ZoneEditorComponent,
-    VmsWallComponent],
+    VmsWallComponent, LoginComponent],
   template: `
+    @if (!auth.checked()) {
+      <p class="boot">Chargement…</p>
+    } @else if (!auth.isAuthenticated()) {
+      <woody-login />
+    } @else {
+    <!-- Les écrans de configuration ne sont pas seulement masqués : l'API les
+         refuse aussi (403). Le masquage évite d'exposer des boutons inopérants,
+         il ne constitue pas la protection. -->
+    @if (auth.isAdmin()) {
     <button type="button" class="corner-btn vms-btn" (click)="vmsOpen.set(true)"
             title="Mur PMV — panneaux à message variable" aria-label="Mur PMV">📟</button>
     <button type="button" class="corner-btn zones-btn" (click)="zonesOpen.set(true)"
@@ -25,11 +36,18 @@ import { ThemeService } from './core/services/theme.service';
             title="Mapping des sources d'ingestion" aria-label="Mapping">🔀</button>
     <button type="button" class="corner-btn tools-btn" (click)="toolsOpen.set(true)"
             title="Outils — synchronisation des données DATEX" aria-label="Outils">🛠️</button>
+    }
+
+    <button type="button" class="corner-btn logout-btn" (click)="auth.logout()"
+            [title]="'Connecté : ' + (auth.me()?.username ?? '') + ' — ' + (auth.me()?.perimeter ?? '')"
+            aria-label="Se déconnecter">⏻</button>
 
     <main class="demo">
       <h1>Radio 107.7</h1>
       <p>Assistant d'information trafic. Cliquez sur la bulle en bas à droite pour discuter avec l'assistant.</p>
-      <woody-sync-status (open)="toolsOpen.set(true)" />
+      @if (auth.isAdmin()) {
+        <woody-sync-status (open)="toolsOpen.set(true)" />
+      }
       <woody-flash-panel />
       <woody-flash-queue />
     </main>
@@ -47,6 +65,7 @@ import { ThemeService } from './core/services/theme.service';
     @if (vmsOpen()) {
       <woody-vms-wall (close)="vmsOpen.set(false)" />
     }
+    }
   `,
   styles: [
     `
@@ -60,18 +79,27 @@ import { ThemeService } from './core/services/theme.service';
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
       }
       .corner-btn:hover { filter: brightness(1.08); }
-      .tools-btn { right: 16px; }
-      .mapping-btn { right: 66px; }
-      .zones-btn { right: 116px; }
-      .vms-btn { right: 166px; }
+      .tools-btn { right: 66px; }
+      .mapping-btn { right: 116px; }
+      .zones-btn { right: 166px; }
+      .vms-btn { right: 216px; }
+      .logout-btn { right: 16px; background: #64748b; }
+      .boot { text-align: center; margin-top: 40vh; color: var(--woody-muted); }
     `,
   ],
 })
 export class AppComponent {
+  protected readonly auth = inject(AuthService);
   protected readonly toolsOpen = signal(false);
   protected readonly mappingOpen = signal(false);
   protected readonly zonesOpen = signal(false);
   protected readonly vmsOpen = signal(false);
   // Initialise le thème dès le démarrage.
   private readonly theme = inject(ThemeService);
+
+  constructor() {
+    // Rétablit la session au chargement. Le même appel récupère le cookie CSRF,
+    // sans lequel la toute première connexion serait rejetée en 403.
+    void this.auth.restore();
+  }
 }
