@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, OnDestroy, OnInit, Output, computed, inject, signal, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { SyncService } from '../../core/services/sync.service';
@@ -9,6 +9,7 @@ import { LlmService } from '../../core/services/llm.service';
 import { LlmConfig, LlmProvider, LlmTestResult, LLM_DEFAULT_BASE_URL } from '../../core/models/llm.models';
 import { TtsService } from '../../core/services/tts.service';
 import { TtsConfig, TtsVoice } from '../../core/models/tts.models';
+import { AuthService } from '../../core/services/auth.service';
 
 interface SyncForm {
   name: string;
@@ -61,7 +62,12 @@ interface LlmForm {
       </header>
 
       <nav class="tabs">
-        <button type="button" [class.active]="tab() === 'llm'" (click)="switchTab('llm')">LLM</button>
+        <!-- L'onglet LLM expose la clé d'API du fournisseur, payante et commune à
+             tous les comptes : il reste réservé à l'administrateur. L'API refuse
+             /api/v1/llm/** aux autres, le masquage n'est que du confort. -->
+        @if (auth.isAdmin()) {
+          <button type="button" [class.active]="tab() === 'llm'" (click)="switchTab('llm')">LLM</button>
+        }
         <button type="button" [class.active]="tab() === 'voix'" (click)="switchTab('voix')">Voix</button>
         <button type="button" [class.active]="tab() === 'datex'" (click)="switchTab('datex')">DATEX</button>
       </nav>
@@ -176,20 +182,32 @@ interface LlmForm {
             <!-- [selected] par option, et non [value] sur le select : les options sont
                  rendues après l'application du binding, ce qui ferait retomber le select
                  sur le placeholder et perdrait visuellement la valeur enregistrée. -->
-            <label>Société d'autoroute
-              <select (change)="selectSca($any($event.target).value)">
-                <option value="" [selected]="!f().sca">— choisir —</option>
-                @for (n of networks(); track n) {
-                  <option [value]="n" [selected]="n === f().sca">{{ n }}</option>
-                }
-              </select>
-            </label>
-            <label>Zone de diffusion
+            <!-- Le choix de la société n'est offert qu'à l'administrateur : une société
+                 cliente n'a pas à désigner le réseau dont elle veut les zones, c'est
+                 celui de son compte. On l'impose au chargement plutôt que de l'afficher
+                 grisé — un champ verrouillé invite à se demander comment le déverrouiller. -->
+            @if (auth.isAdmin()) {
+              <label>Société d'autoroute
+                <select (change)="selectSca($any($event.target).value)">
+                  <option value="" [selected]="!f().sca">— choisir —</option>
+                  @for (n of networks(); track n) {
+                    <option [value]="n" [selected]="n === f().sca">{{ n }}</option>
+                  }
+                </select>
+              </label>
+            }
+            <label [class.full]="!auth.isAdmin()">Zone de diffusion
               <select (change)="patchS('radioZone', $any($event.target).value)"
-                      [disabled]="!f().sca">
-                <option value="" [selected]="!f().radioZone">— {{ f().sca ? 'toutes les zones' : 'choisir une société d’abord' }} —</option>
-                @for (z of zones(); track z) {
-                  <option [value]="z" [selected]="z === f().radioZone">{{ z }}</option>
+                      [disabled]="!f().sca || !zones().length">
+                @if (!zones().length) {
+                  <option value="" selected>
+                    — {{ f().sca ? 'aucune zone définie pour ce réseau' : 'choisir une société d’abord' }} —
+                  </option>
+                } @else {
+                  <option value="" [selected]="!f().radioZone">— toutes les zones —</option>
+                  @for (z of zones(); track z) {
+                    <option [value]="z" [selected]="z === f().radioZone">{{ z }}</option>
+                  }
                 }
               </select>
             </label>
@@ -211,6 +229,9 @@ interface LlmForm {
             <p class="hint full">
               @if (f().perimeterEnabled && f().radioZone) {
                 Flash et recherche restreints à « {{ f().radioZone }} ».
+              } @else if (f().sca && !zones().length) {
+                Aucune zone de diffusion n'est définie pour {{ f().sca }} : tout le
+                périmètre du compte est annoncé.
               } @else {
                 Aucune restriction de zone — tout le flux est visible.
               }
@@ -310,6 +331,23 @@ interface LlmForm {
             <b>Vivienne</b> / <b>Rémy</b> (Multilingual) sont les plus naturelles ; <b>Henri</b> a un côté
             présentateur JT. « Écouter » génère un court extrait avec la voix et le débit choisis.
           </p>
+          <!-- Lecteur natif, TOUJOURS présent et SANS liaison [src].
+               Deux raisons. D'abord la course : sous @if, l'élément et son attribut
+               étaient posés par la détection de changements APRÈS notre appel à
+               load(), qui chargeait donc un src vide — Chrome résout un src vide en
+               l'URL de la page et refuse de lire un document HTML comme média
+               (« Media load rejected by URL safety check », code 4). Ensuite la
+               désinfection : une URL affectée en code échappe au filtrage d'Angular,
+               qui n'a pas à juger une URL que la page vient de fabriquer.
+               Le démarrage automatique restant refusé par certains navigateurs, le
+               lecteur laisse toujours la main à l'utilisateur. -->
+          <audio class="preview" #preview controls [class.vide]="!previewUrl()"></audio>
+          @if (previewUrl(); as u) {
+            <p class="note">
+              Rien ne sort ? <a [href]="u" download="extrait-voix.wav">Télécharger l'extrait</a>
+              et l'ouvrir avec le lecteur du système.
+            </p>
+          }
           @if (ttsState(); as t) {
             <div class="status"><div><span>Voix active</span><b>{{ t.voice }} ({{ t.rate }})</b></div></div>
           }
@@ -365,6 +403,8 @@ interface LlmForm {
       button.sm { padding: 0 10px; font-size: 0.85rem; }
       .hint { font-size: 0.72rem; color: var(--woody-muted); margin-top: 2px; }
       .note { font-size: 0.75rem; color: var(--woody-muted); margin: 12px 0 0; line-height: 1.5; }
+      .preview { width: 100%; margin-top: 10px; }
+      .preview.vide { display: none; }
       .note code { background: var(--woody-surface); padding: 1px 5px; border-radius: 4px; }
       .status { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px;
         border-top: 1px solid var(--woody-border); padding-top: 12px; }
@@ -383,13 +423,15 @@ interface LlmForm {
     `,
   ],
 })
-export class ToolsPanelComponent implements OnInit {
+export class ToolsPanelComponent implements OnInit, OnDestroy {
   private readonly sync = inject(SyncService);
   private readonly llm = inject(LlmService);
   private readonly tts = inject(TtsService);
   @Output() close = new EventEmitter<void>();
 
-  readonly tab = signal<'llm' | 'datex' | 'voix'>('llm');
+  protected readonly auth = inject(AuthService);
+  /** L'administrateur arrive sur le LLM ; une société sur la voix, son premier réglage. */
+  readonly tab = signal<'llm' | 'datex' | 'voix'>(this.auth.isAdmin() ? 'llm' : 'voix');
 
   // --- DATEX ---
   readonly f = signal<SyncForm>({
@@ -458,6 +500,10 @@ export class ToolsPanelComponent implements OnInit {
   readonly voices = signal<TtsVoice[]>([]);
   readonly ttsState = signal<TtsConfig | null>(null);
   readonly previewing = signal(false);
+  /** Extrait courant, exposé au lecteur natif du gabarit. */
+  readonly previewUrl = signal<string | null>(null);
+  private previewObjectUrl: string | null = null;
+  private readonly previewPlayer = viewChild<ElementRef<HTMLAudioElement>>('preview');
 
   // --- partagé ---
   readonly busy = signal(false);
@@ -465,10 +511,14 @@ export class ToolsPanelComponent implements OnInit {
   readonly ok = signal(true);
 
   ngOnInit(): void {
-    this.llm.getConfig().subscribe({
-      next: (c) => { this.applyLlm(c); this.loadModels(); },
-      error: () => this.fail('Impossible de charger la configuration LLM.'),
-    });
+    if (this.auth.isAdmin()) {
+      // Inutile de le demander sans le rôle : l'API répondrait 403, et le panneau
+      // s'ouvrirait sur un message d'erreur alors que les onglets accessibles vont bien.
+      this.llm.getConfig().subscribe({
+        next: (c) => { this.applyLlm(c); this.loadModels(); },
+        error: () => this.fail('Impossible de charger la configuration LLM.'),
+      });
+    }
     this.sync.getConfig().subscribe({
       next: (c) => this.applyConfig(c),
       error: () => { /* onglet DATEX : silencieux au chargement */ },
@@ -526,6 +576,12 @@ export class ToolsPanelComponent implements OnInit {
       perimeterEnabled: !!c.perimeterEnabled,
       roadFilter: (c.roadFilter as SyncForm['roadFilter']) || 'ALL',
     });
+    // Hors administration, le réseau vient du compte et non du formulaire : sans lui,
+    // la cascade ne proposerait aucune zone et le champ resterait inerte.
+    const perimetre = this.auth.me()?.perimeter;
+    if (!this.auth.isAdmin() && perimetre) {
+      this.patchS('sca', perimetre);
+    }
     this.reloadZones();
   }
 
@@ -606,14 +662,81 @@ export class ToolsPanelComponent implements OnInit {
     this.message.set(null);
     this.tts.preview({ ...this.vf() }).subscribe({
       next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audio.play().catch(() => this.fail('Lecture audio impossible dans le navigateur.'));
-        audio.onended = () => URL.revokeObjectURL(url);
         this.previewing.set(false);
+        this.showPreview(blob);
       },
       error: () => { this.previewing.set(false); this.fail('Extrait indisponible (Edge TTS/Internet ?).'); },
     });
+  }
+
+  /**
+   * Publie l'extrait dans un lecteur natif, PUIS tente seulement de le démarrer.
+   *
+   * <p>La version précédente ne faisait qu'appeler play() et déclarait la lecture
+   * impossible dès que la promesse était rejetée. Or un rejet n'a le plus souvent
+   * rien à voir avec le fichier : la synthèse demande une à deux secondes, si bien
+   * que le démarrage ne se produit plus dans la foulée du clic. Les navigateurs y
+   * voient une lecture automatique et la refusent — Safari systématiquement.
+   *
+   * <p>Le lecteur affiché rend le refus sans conséquence : l'utilisateur appuie
+   * lui-même sur lecture. Et si le rejet vient d'ailleurs, son nom est affiché,
+   * au lieu d'un message qui accuse à tort le navigateur.
+   */
+  private showPreview(blob: Blob): void {
+    this.releasePreview();
+    // Type imposé, jamais celui de la réponse : un Blob au type absent ou inattendu
+    // fait échouer le décodage sans que rien ne le signale.
+    this.previewObjectUrl = URL.createObjectURL(new Blob([blob], { type: 'audio/wav' }));
+    this.previewUrl.set(this.previewObjectUrl);
+
+    const el = this.previewPlayer()?.nativeElement;
+    if (!el) {
+      this.fail('Lecteur audio introuvable.');
+      return;
+    }
+    el.onerror = () => this.reportMediaError(el);
+    // src affecté ICI, avant load() : c'est tout l'objet du correctif.
+    el.src = this.previewObjectUrl;
+    el.load();
+    el.play().then(
+      () => this.succeed('Lecture de l\'extrait…'),
+      (e: DOMException) => {
+        // Un rejet de play() ne dit pas d'où vient le problème. L'élément, lui, le
+        // sait : s'il porte une erreur, le fichier est en cause ; sinon c'est le
+        // navigateur qui a refusé un démarrage qu'il juge automatique.
+        if (el.error) {
+          this.reportMediaError(el);
+          return;
+        }
+        this.ok.set(true);
+        this.busy.set(false);
+        this.message.set(e && e.name === 'NotAllowedError'
+          ? 'Extrait prêt : appuyez sur lecture ci-dessous (le navigateur refuse le démarrage automatique).'
+          : 'Extrait prêt : appuyez sur lecture ci-dessous.');
+      });
+  }
+
+  /** Rapporte l'erreur du lecteur lui-même : c'est elle qui nomme la vraie cause. */
+  private reportMediaError(el: HTMLAudioElement): void {
+    const err = el.error;
+    const cause = err
+      ? 'code ' + err.code + (err.message ? ' — ' + err.message : '')
+      : 'cause inconnue';
+    this.fail('Le navigateur ne parvient pas à lire l\'extrait (' + cause
+      + '). Le téléchargement reste possible.');
+  }
+
+  /** Libère l'extrait précédent : un objet URL non révoqué retient le WAV en mémoire. */
+  private releasePreview(): void {
+    if (this.previewObjectUrl) {
+      URL.revokeObjectURL(this.previewObjectUrl);
+      this.previewObjectUrl = null;
+    }
+    this.previewUrl.set(null);
+  }
+
+  ngOnDestroy(): void {
+    this.releasePreview();
   }
 
   private applyTts(c: TtsConfig): void {
