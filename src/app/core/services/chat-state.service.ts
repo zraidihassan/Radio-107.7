@@ -14,7 +14,8 @@ export class ChatStateService {
   private readonly ragService = inject(RagService);
   private readonly reportService = inject(ReportService);
 
-  private readonly sessionId = randomUuid();
+  /** Non « readonly » : le changement de compte en réclame un neuf (cf. reset()). */
+  private sessionId = randomUuid();
 
   // État privé
   private readonly _messages = signal<ChatMessage[]>([]);
@@ -80,6 +81,21 @@ export class ChatStateService {
   clear(): void {
     this._messages.set([]);
     this._error.set(null);
+  }
+
+  /**
+   * Remise à zéro au changement de compte.
+   *
+   * <p>Ce service est un singleton applicatif : sans cela, la société suivante
+   * retrouverait la conversation de la précédente à l'écran. Un nouvel identifiant
+   * de session est tiré en plus du vidage, sinon le serveur continuerait d'alimenter
+   * le modèle avec l'historique de l'autre société — invisible à l'écran, et bien
+   * plus gênant.
+   */
+  reset(): void {
+    this.clear();
+    this._isLoading.set(false);
+    this.sessionId = randomUuid();
   }
 
   /** Traite les commandes /purge et /rapport saisies dans le chat. */

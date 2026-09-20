@@ -31,6 +31,11 @@ export class FlashService {
   }
 
   /** Acquittement : marque le flash comme diffusé. */
+  /** Vide la file d'attente côté serveur (changement de compte). */
+  discardPending(): Observable<{ discarded: number }> {
+    return this.http.delete<{ discarded: number }>(`${this.base}/flash/pending`);
+  }
+
   markBroadcast(id: string): Observable<void> {
     return this.http.post<void>(`${this.base}/flash/${id}/broadcast`, {});
   }
