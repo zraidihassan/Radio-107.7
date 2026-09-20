@@ -79,6 +79,7 @@ interface LlmForm {
               <select [value]="lf().provider" (change)="setProvider($any($event.target).value)">
                 <option value="OLLAMA">Ollama (local, par défaut)</option>
                 <option value="OLLAMA_CLOUD">Ollama Cloud (modèles gratuits)</option>
+                <option value="GROQ">Groq (cloud, gratuit et rapide)</option>
                 <option value="OPENROUTER">OpenRouter (cloud)</option>
                 <option value="NVIDIA">NVIDIA (cloud)</option>
                 <option value="CUSTOM">Personnalisé (OpenAI-compatible)</option>
@@ -109,7 +110,13 @@ interface LlmForm {
               <label class="full">Clé d'API
                 <input type="password" [value]="lf().apiKey"
                        (input)="patchL('apiKey', $any($event.target).value)"
-                       [placeholder]="apiKeySet() ? '•••••• (enregistrée)' : 'sk-...'" />
+                       [placeholder]="cleReutilisable() ? '•••••• (enregistrée)' : 'coller la clé du fournisseur'" />
+                @if (!cleReutilisable() && apiKeySet()) {
+                  <!-- La clé enregistrée appartient à l'ancien fournisseur : l'annoncer
+                       comme disponible ferait tester avec une clé vouée au 401. -->
+                  <small class="hint">La clé enregistrée est celle de {{ llmState()?.provider }} :
+                    elle ne vaut pas pour {{ lf().provider }}. Collez celle du nouveau fournisseur.</small>
+                }
               </label>
             }
 
@@ -487,11 +494,15 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
     switch (this.lf().provider) {
       case 'OLLAMA': return 'qwen2.5:1.5b-instruct';
       case 'OLLAMA_CLOUD': return 'ex. gpt-oss:120b';
+      case 'GROQ': return 'ex. openai/gpt-oss-120b';
       default: return 'ex. meta-llama/llama-3.3-70b-instruct:free';
     }
   });
   readonly llmState = signal<LlmConfig | null>(null);
   readonly apiKeySet = signal(false);
+  /** La clé enregistrée n'est utilisable que pour le fournisseur qui l'a délivrée. */
+  readonly cleReutilisable = computed(() =>
+    this.apiKeySet() && this.llmState()?.provider === this.lf().provider);
   readonly models = signal<string[]>([]);
   readonly modelsLoading = signal(false);
 

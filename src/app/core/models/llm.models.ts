@@ -1,6 +1,6 @@
 /** Configuration du LLM de génération (chat/flash/rapport), paramétrable via l'IHM. */
 
-export type LlmProvider = 'OLLAMA' | 'OLLAMA_CLOUD' | 'OPENROUTER' | 'NVIDIA' | 'CUSTOM';
+export type LlmProvider = 'OLLAMA' | 'OLLAMA_CLOUD' | 'GROQ' | 'OPENROUTER' | 'NVIDIA' | 'CUSTOM';
 
 export interface LlmConfig {
   provider: LlmProvider;
@@ -37,6 +37,7 @@ export interface LlmTestResult {
 export const LLM_DEFAULT_BASE_URL: Record<LlmProvider, string> = {
   OLLAMA: 'http://localhost:11434',
   OLLAMA_CLOUD: 'https://ollama.com/v1',
+  GROQ: 'https://api.groq.com/openai/v1',
   OPENROUTER: 'https://openrouter.ai/api/v1',
   NVIDIA: 'https://integrate.api.nvidia.com/v1',
   CUSTOM: '',
