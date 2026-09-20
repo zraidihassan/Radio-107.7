@@ -20,7 +20,7 @@ interface Command {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <form class="input" (submit)="submit($event)">
+    <form class="input" [class.compact]="compact" (submit)="submit($event)">
       @if (matches().length) {
         <ul class="palette" role="listbox">
           @for (c of matches(); track c.cmd) {
@@ -76,11 +76,19 @@ interface Command {
       .palette li:hover { background: var(--woody-accent-soft); }
       .palette .cmd { font-weight: 700; color: var(--woody-accent); font-size: 0.9rem; }
       .palette .desc { font-size: 0.78rem; color: var(--woody-muted); }
+
+      /* Mobile : la saisie doit faire au moins 16 px, sinon iOS zoome sur le
+         champ au focus et l'utilisateur se retrouve avec une page décalée. */
+      .input.compact { padding: 8px 10px; }
+      .input.compact textarea { font-size: 16px; max-height: 96px; }
+      .input.compact button { width: 44px; height: 44px; }
     `,
   ],
 })
 export class ChatInputComponent {
   @Input() disabled = false;
+  /** Feuille mobile : cibles tactiles élargies, saisie à 16 px. */
+  @Input() compact = false;
   @Output() send = new EventEmitter<string>();
   @ViewChild('ta') private textarea!: ElementRef<HTMLTextAreaElement>;
 

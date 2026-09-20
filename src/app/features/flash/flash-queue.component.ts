@@ -77,6 +77,16 @@ import { FlashService } from '../../core/services/flash.service';
       audio { width: 100%; margin-top: 10px; }
       .empty { color: var(--woody-muted); }
       .err { color: var(--woody-error); }
+
+      /* Téléphone : la bulle du chatbot occupe en permanence le coin bas-droit.
+         Un bouton aligné à droite finit dessous dès qu'on fait défiler jusqu'à
+         lui. Les rangées d'actions passent donc à gauche — leur abscisse ne
+         croise plus jamais celle de la bulle, quel que soit le défilement. */
+      @media (max-width: 640px) {
+        header { flex-direction: column; align-items: flex-start; gap: 6px; }
+        li { flex-direction: column; align-items: stretch; }
+        .row-actions { justify-content: flex-start; }
+      }
     `,
   ],
 })

@@ -80,6 +80,19 @@ import { LoginComponent } from './features/auth/login.component';
       .zones-btn { right: 166px; }
       .logout-btn { right: 16px; background: #64748b; }
       .boot { text-align: center; margin-top: 40vh; color: var(--woody-muted); }
+
+      /* Téléphone : les quatre boutons d'angle sont resserrés pour tenir sous la
+         barre d'URL sans chevaucher le titre, et l'en-tête remonte. */
+      @media (max-width: 640px) {
+        .demo { margin: 84px auto 96px; padding: 0 16px; }
+        .demo h1 { font-size: 1.8rem; }
+        .demo p { font-size: 0.92rem; }
+        .corner-btn { top: 12px; width: 38px; height: 38px; font-size: 1rem; }
+        .logout-btn { right: 12px; }
+        .tools-btn { right: 56px; }
+        .mapping-btn { right: 100px; }
+        .zones-btn { right: 144px; }
+      }
     `,
   ],
 })

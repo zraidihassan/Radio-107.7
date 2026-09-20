@@ -39,12 +39,12 @@ import { ChatMessage } from '../../core/models/chat.models';
       .row { display: flex; margin: 8px 12px; }
       .row.user { justify-content: flex-end; }
       .bubble {
-        max-width: 78%; padding: 10px 14px; border-radius: 14px;
+        max-width: 82%; min-width: 0; padding: 10px 14px; border-radius: 14px;
         background: var(--woody-surface); color: var(--woody-text);
         border: 1px solid var(--woody-border);
       }
       .row.user .bubble { background: var(--woody-accent); color: #fff; border-color: transparent; }
-      .content { margin: 0; white-space: pre-wrap; line-height: 1.45; }
+      .content { margin: 0; white-space: pre-wrap; line-height: 1.45; overflow-wrap: anywhere; }
       .source { display: inline-flex; align-items: center; gap: 3px; }
       .sources { margin-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
       .sources-title { font-size: 0.7rem; text-transform: uppercase; color: var(--woody-muted); }

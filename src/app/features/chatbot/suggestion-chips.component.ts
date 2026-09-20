@@ -5,8 +5,10 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="suggest">
-      <span class="label">Suggestions</span>
+    <div class="suggest" [class.compact]="compact">
+      @if (!compact) {
+        <span class="label">Suggestions</span>
+      }
       <div class="chips">
         @for (s of suggestions; track s) {
           <button type="button" class="chip" (click)="pick.emit(s)" [title]="s">{{ s }}</button>
@@ -38,10 +40,23 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
         cursor: pointer; transition: background 0.15s;
       }
       .chip:hover { background: var(--woody-accent-soft); border-color: var(--woody-accent); }
+
+      /* Mobile : la hauteur est comptée. Les suggestions tiennent sur une seule
+         ligne qui défile horizontalement, au lieu d'empiler trois rangées qui
+         mangeraient la place des messages. */
+      .suggest.compact { padding: 6px 10px; }
+      .suggest.compact .chips {
+        flex-wrap: nowrap; overflow-x: auto; max-height: none;
+        scrollbar-width: none; -webkit-overflow-scrolling: touch;
+      }
+      .suggest.compact .chips::-webkit-scrollbar { display: none; }
+      .suggest.compact .chip { white-space: nowrap; flex: 0 0 auto; }
     `,
   ],
 })
 export class SuggestionChipsComponent {
   @Input() suggestions: string[] = [];
+  /** Feuille mobile : suggestions sur une ligne défilante, sans intitulé. */
+  @Input() compact = false;
   @Output() pick = new EventEmitter<string>();
 }

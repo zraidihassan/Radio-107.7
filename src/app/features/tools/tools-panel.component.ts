@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, OnDestroy, OnInit, Output, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, EventEmitter, OnDestroy, OnInit, Output, computed, inject, signal, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { SyncService } from '../../core/services/sync.service';
@@ -10,6 +10,7 @@ import { LlmConfig, LlmProvider, LlmTestResult, LLM_DEFAULT_BASE_URL } from '../
 import { TtsService } from '../../core/services/tts.service';
 import { TtsConfig, TtsVoice } from '../../core/models/tts.models';
 import { AuthService } from '../../core/services/auth.service';
+import { OverlayService } from '../../core/services/overlay.service';
 
 interface SyncForm {
   name: string;
@@ -427,10 +428,31 @@ interface LlmForm {
         padding: 8px 14px; cursor: pointer; font-size: 0.85rem; }
       button.ghost { background: transparent; color: var(--woody-accent); border: 1px solid var(--woody-accent); }
       button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+      /* Téléphone : les sociétés règlent la voix et la source DATEX depuis leur
+         mobile. Une seule colonne, onglets défilants, saisie à 16 px (sinon iOS
+         zoome au focus), et la feuille occupe la hauteur visible (dvh). */
+      @media (max-width: 640px) {
+        :host { align-items: flex-end; }
+        .modal {
+          width: 100%; max-width: none; max-height: 92dvh;
+          border-radius: 16px 16px 0 0;
+        }
+        .tabs { overflow-x: auto; scrollbar-width: none; }
+        .tabs::-webkit-scrollbar { display: none; }
+        .tabs button { flex: 0 0 auto; padding: 8px 12px; }
+        .body { padding: 12px; }
+        .grid, .status { grid-template-columns: 1fr; }
+        input, select { font-size: 16px; }
+        .foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+      }
     `,
   ],
 })
 export class ToolsPanelComponent implements OnInit, OnDestroy {
+  private readonly overlay = inject(OverlayService);
+  private readonly destroyRef = inject(DestroyRef);
+
   private readonly sync = inject(SyncService);
   private readonly llm = inject(LlmService);
   private readonly tts = inject(TtsService);
@@ -520,6 +542,13 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
   readonly busy = signal(false);
   readonly message = signal<string | null>(null);
   readonly ok = signal(true);
+
+  constructor() {
+    // La bulle du chatbot est au-dessus de tout : on la masque tant que ce
+    // panneau est affiché, sinon elle recouvre les boutons du pied sur un
+    // écran étroit.
+    this.overlay.registerOpen(this.destroyRef);
+  }
 
   ngOnInit(): void {
     if (this.auth.isAdmin()) {

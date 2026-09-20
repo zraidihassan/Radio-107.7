@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
 import { NetworkService } from '../../core/services/network.service';
 import { ConcessionSegment, emptySegment } from '../../core/models/network.models';
+import { OverlayService } from '../../core/services/overlay.service';
 
 /**
  * Marqueur de zone pour « tronçons sans zone affectée ».
@@ -156,6 +157,9 @@ const NO_ZONE = '__aucune__';
   ],
 })
 export class ZoneEditorComponent implements OnInit {
+  private readonly overlay = inject(OverlayService);
+  private readonly destroyRef = inject(DestroyRef);
+
   private readonly api = inject(NetworkService);
 
   readonly close = output<void>();
@@ -192,6 +196,13 @@ export class ZoneEditorComponent implements OnInit {
       return true;
     });
   });
+
+  constructor() {
+    // La bulle du chatbot est au-dessus de tout : on la masque tant que ce
+    // panneau est affiché, sinon elle recouvre les boutons du pied sur un
+    // écran étroit.
+    this.overlay.registerOpen(this.destroyRef);
+  }
 
   ngOnInit(): void {
     this.reload();

@@ -47,6 +47,16 @@ import { AuthService } from '../../core/services/auth.service';
              cursor: pointer; }
     button:disabled { opacity: .6; cursor: default; }
     .err { margin: 10px 0 0; color: #fca5a5; font-size: 13px; }
+
+    /* Téléphone : 100dvh et non 100vh — la barre d'URL rognerait la carte. La
+       saisie passe à 16 px, faute de quoi iOS zoome sur le champ au focus et
+       décale toute la page ; les cibles tactiles montent à 44 px. */
+    @media (max-width: 640px) {
+      .wrap { min-height: 100dvh; padding: 16px; }
+      .card { padding: 24px 18px; }
+      input { font-size: 16px; padding: 12px; }
+      button { font-size: 16px; padding: 13px; }
+    }
   `],
 })
 export class LoginComponent {

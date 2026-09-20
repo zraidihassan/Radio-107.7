@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
 import { MappingService } from '../../core/services/mapping.service';
 import { FieldRule, MappingPreview, MappingProfile } from '../../core/models/mapping.models';
+import { OverlayService } from '../../core/services/overlay.service';
 
 /** Ligne de règle éditable (la valueMap est saisie en texte « a=b, c=d »). */
 interface EditableRule {
@@ -167,6 +168,9 @@ const SAMPLE_DEFAULT = `{
   ],
 })
 export class MappingEditorComponent implements OnInit {
+  private readonly overlay = inject(OverlayService);
+  private readonly destroyRef = inject(DestroyRef);
+
   private readonly api = inject(MappingService);
 
   readonly close = output<void>();
@@ -184,6 +188,13 @@ export class MappingEditorComponent implements OnInit {
 
   readonly detectedPaths = computed(() => leafPaths(this.sample()));
   readonly prettyResults = computed(() => JSON.stringify(this.preview()?.results ?? [], null, 2));
+
+  constructor() {
+    // La bulle du chatbot est au-dessus de tout : on la masque tant que ce
+    // panneau est affiché, sinon elle recouvre les boutons du pied sur un
+    // écran étroit.
+    this.overlay.registerOpen(this.destroyRef);
+  }
 
   ngOnInit(): void {
     this.api.targetFields().subscribe({ next: (t) => this.targets.set(t) });
