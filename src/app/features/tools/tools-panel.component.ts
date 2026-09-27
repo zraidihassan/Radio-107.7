@@ -27,6 +27,8 @@ interface SyncForm {
   /** Interrupteurs de filtrage (section « Filtrage des événements »). */
   perimeterEnabled: boolean;
   roadFilter: 'ALL' | 'AUTOROUTE' | 'NATIONALE';
+  /** Pictogrammes dans le texte du flash affiché. */
+  flashIcons: boolean;
   startSequence: number;
   enabled: boolean;
   pollSeconds: number;
@@ -163,6 +165,11 @@ interface LlmForm {
           }
         } @else if (tab() === 'datex') {
           <div class="grid">
+            <!-- Réglages de la SOURCE : ouverts aux sociétés. Chacune paramètre
+                 son flux et déclenche ses synchronisations pendant la démonstration.
+                 La configuration reste unique pour l'instance : à plusieurs sociétés
+                 sur la même, la dernière écriture l'emporte. Seule la ZONE échappe à
+                 ce partage — elle est rangée sur le compte. -->
             <label>Plateforme
               <select [value]="f().name" (change)="patchS('name', $any($event.target).value)">
                 <option value="rec">rec</option>
@@ -219,11 +226,16 @@ interface LlmForm {
                 }
               </select>
             </label>
+            <!-- Interrupteur du repli GLOBAL, sans effet sur une société : sa zone,
+                 portée par son compte, s'applique dès qu'elle est choisie. Un réglage
+                 qui ne produit rien vaut moins que pas de réglage du tout. -->
+            @if (auth.isAdmin()) {
             <label class="sw full">
               <input type="checkbox" [checked]="f().perimeterEnabled"
                      (change)="patchS('perimeterEnabled', $any($event.target).checked)" />
               Filtrer par zone de diffusion
             </label>
+            }
 
             <label class="full">Réseau annoncé dans le flash
               <select [value]="f().roadFilter"
@@ -234,14 +246,43 @@ interface LlmForm {
               </select>
             </label>
 
+            <!-- Pictogrammes : réglage d'AFFICHAGE, offert aux sociétés comme le
+                 réseau annoncé. Deux boutons radio plutôt qu'un interrupteur : les
+                 deux états sont des choix de présentation également légitimes, aucun
+                 n'est l'absence de l'autre. -->
+            <fieldset class="radios full">
+              <legend>Symboles dans le texte du flash</legend>
+              <label class="rb">
+                <input type="radio" name="flashIcons" [checked]="f().flashIcons"
+                       (change)="patchS('flashIcons', true)" />
+                Avec pictogrammes (accident, bouchon, travaux…)
+              </label>
+              <label class="rb">
+                <input type="radio" name="flashIcons" [checked]="!f().flashIcons"
+                       (change)="patchS('flashIcons', false)" />
+                Texte seul
+              </label>
+              <p class="hint">
+                Panneaux de la signalisation française (AK31 accident, AK30 bouchon,
+                AK5 travaux…). Ils n'apparaissent qu'à l'écran, dans la synthèse
+                affichée et dans la file d'attente : le texte lu à l'antenne et l'audio
+                généré n'en portent jamais, la voix les prononcerait.
+                <!-- CC BY-SA : le crédit doit être visible là où les images le sont. -->
+                Images : Wikimedia Commons, CC BY-SA.
+              </p>
+            </fieldset>
+
             <p class="hint full">
-              @if (f().perimeterEnabled && f().radioZone) {
+              <!-- Pour une société, la zone du compte s'applique sans interrupteur :
+                   l'avoir choisie suffit. L'interrupteur ne gouverne que le repli
+                   global, celui de l'administrateur. -->
+              @if (f().radioZone && (!auth.isAdmin() || f().perimeterEnabled)) {
                 Flash et recherche restreints à « {{ f().radioZone }} ».
               } @else if (f().sca && !zones().length) {
                 Aucune zone de diffusion n'est définie pour {{ f().sca }} : tout le
                 périmètre du compte est annoncé.
               } @else {
-                Aucune restriction de zone — tout le flux est visible.
+                Aucune restriction de zone — tout le {{ auth.isAdmin() ? 'flux' : 'périmètre du compte' }} est visible.
               }
               @if (f().roadFilter !== 'ALL') {
                 Le flash n'annonce que les {{ f().roadFilter === 'AUTOROUTE' ? 'autoroutes' : 'nationales' }} ;
@@ -410,6 +451,12 @@ interface LlmForm {
       .model-row input { flex: 1; }
       button.sm { padding: 0 10px; font-size: 0.85rem; }
       .hint { font-size: 0.72rem; color: var(--woody-muted); margin-top: 2px; }
+      fieldset.radios { grid-column: 1 / -1; border: 1px solid var(--woody-border);
+        border-radius: 8px; padding: 8px 12px 10px; margin: 0; }
+      fieldset.radios legend { font-size: 0.8rem; color: var(--woody-muted); padding: 0 4px; }
+      label.rb { flex-direction: row; align-items: center; gap: 8px; color: var(--woody-text);
+        font-size: 0.85rem; padding: 2px 0; }
+      label.rb input { width: auto; }
       .note { font-size: 0.75rem; color: var(--woody-muted); margin: 12px 0 0; line-height: 1.5; }
       .preview { width: 100%; margin-top: 10px; }
       .preview.vide { display: none; }
@@ -467,8 +514,18 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
     name: 'rec', sourceType: 'SFTP', host: '', port: 22, user: '', password: '',
     remoteDir: '', baseUrl: '', startSequence: 1000, enabled: false, pollSeconds: 60,
     sca: '', radioZone: '', perimeterEnabled: false, roadFilter: 'ALL',
+    flashIcons: true,
   });
   readonly isHttp = computed(() => this.f().sourceType === 'HTTP');
+
+  /**
+   * Périmètre inscrit dans la configuration partagée (société, zone, interrupteur).
+   *
+   * <p>Le formulaire affiche, pour une société, la zone de son COMPTE. Sans cette
+   * copie, enregistrer la source rangerait ce choix personnel dans la ligne
+   * commune et le ferait subir aux autres.
+   */
+  private readonly globalPerimeter = signal({ sca: '', radioZone: '', perimeterEnabled: false });
 
   /** Référentiel des concessions : alimente la cascade société -> zone. */
   private readonly network = inject(NetworkService);
@@ -580,9 +637,30 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
   save(): void {
     this.busy.set(true);
     this.message.set(null);
-    this.sync.saveConfig({ ...this.f() }).subscribe({
-      next: (c) => { this.applyConfig(c); this.succeed('Configuration DATEX enregistrée.'); },
-      error: () => this.fail('Échec de l\'enregistrement.'),
+    // Une société enregistre deux choses de nature différente : la SOURCE, commune
+    // à l'instance, et SA zone, portée par son compte. D'où deux écritures.
+    //
+    // Les champs de périmètre de la configuration sont remis à la valeur lue au
+    // chargement : le formulaire affiche la zone du COMPTE, et l'envoyer telle
+    // quelle réinscrirait ce choix personnel dans la ligne partagée — exactement
+    // le mélange qu'on vient de défaire.
+    const conf = this.auth.isAdmin()
+      ? { ...this.f() }
+      : { ...this.f(), ...this.globalPerimeter() };
+
+    this.sync.saveConfig(conf).subscribe({
+      next: (c) => {
+        if (this.auth.isAdmin()) {
+          this.applyConfig(c);
+          this.succeed('Configuration DATEX enregistrée.');
+          return;
+        }
+        const zone = this.f().radioZone || null;
+        this.auth.setZone(zone)
+          .then(() => { this.applyConfig(c); this.succeed('Configuration et zone enregistrées.'); })
+          .catch((e) => this.failHttp(e, 'Source enregistrée, mais échec sur la zone.'));
+      },
+      error: (e) => this.failHttp(e, 'Échec de l\'enregistrement.'),
     });
   }
 
@@ -599,7 +677,7 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
         this.busy.set(false);
         this.sync.getConfig().subscribe({ next: (c) => this.applyConfig(c) });
       },
-      error: () => this.fail('Action impossible (backend injoignable ?).'),
+      error: (e) => this.failHttp(e, 'Action impossible.'),
     });
   }
 
@@ -615,12 +693,27 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
       sca: c.sca || '', radioZone: c.radioZone || '',
       perimeterEnabled: !!c.perimeterEnabled,
       roadFilter: (c.roadFilter as SyncForm['roadFilter']) || 'ALL',
+      // Absent d'une réponse ancienne ⇒ activé, comme le choisit le backend.
+      flashIcons: c.flashIcons !== false,
     });
-    // Hors administration, le réseau vient du compte et non du formulaire : sans lui,
-    // la cascade ne proposerait aucune zone et le champ resterait inerte.
-    const perimetre = this.auth.me()?.perimeter;
-    if (!this.auth.isAdmin() && perimetre) {
-      this.patchS('sca', perimetre);
+    // Périmètre tel qu'il est enregistré dans la configuration partagée : conservé
+    // à part pour être réécrit inchangé quand une société enregistre la source.
+    this.globalPerimeter.set({
+      sca: c.sca || '', radioZone: c.radioZone || '',
+      perimeterEnabled: !!c.perimeterEnabled,
+    });
+
+    // Hors administration, réseau ET zone viennent du COMPTE, jamais de la
+    // configuration : celle-ci est unique pour toute l'instance. En la recopiant,
+    // une société héritait du réseau de la précédente et se voyait proposer ses
+    // zones ; en enregistrant, elle écrasait son réglage.
+    //
+    // La valeur du compte est donc posée telle quelle, y compris vide : à défaut
+    // de périmètre exploitable, on efface plutôt que d'hériter de celui du voisin.
+    if (!this.auth.isAdmin()) {
+      const compte = this.auth.me();
+      this.patchS('sca', compte?.perimeter ?? '');
+      this.patchS('radioZone', compte?.zone ?? '');
     }
     this.reloadZones();
   }
@@ -656,7 +749,7 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
     this.message.set(null);
     this.llm.saveConfig({ ...this.lf() }).subscribe({
       next: (c) => { this.applyLlm(c); this.succeed('Configuration LLM enregistrée.'); },
-      error: () => this.fail('Échec de l\'enregistrement LLM.'),
+      error: (e) => this.failHttp(e, 'Échec de l\'enregistrement LLM.'),
     });
   }
 
@@ -669,7 +762,7 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
         this.message.set(r.sampleReply ? `${r.message} — réponse : « ${r.sampleReply} »` : r.message);
         this.busy.set(false);
       },
-      error: () => this.fail('Test impossible (backend injoignable ?).'),
+      error: (e) => this.failHttp(e, 'Test impossible.'),
     });
   }
 
@@ -693,7 +786,7 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
     this.message.set(null);
     this.tts.saveConfig({ ...this.vf() }).subscribe({
       next: (c) => { this.applyTts(c); this.succeed('Voix enregistrée.'); },
-      error: () => this.fail('Échec de l\'enregistrement de la voix.'),
+      error: (e) => this.failHttp(e, 'Échec de l\'enregistrement de la voix.'),
     });
   }
 
@@ -786,4 +879,27 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
 
   private succeed(m: string): void { this.ok.set(true); this.message.set(m); this.busy.set(false); }
   private fail(m: string): void { this.ok.set(false); this.message.set(m); this.busy.set(false); }
+
+  /**
+   * Message d'échec tenant compte du code renvoyé.
+   *
+   * <p>« Backend injoignable » était affiché quel que soit l'échec, y compris
+   * quand le serveur avait parfaitement répondu pour refuser. On envoyait alors
+   * chercher une panne réseau inexistante. Les deux causes fréquentes se nomment.
+   */
+  private failHttp(e: unknown, m: string): void {
+    const status = (e as { status?: number })?.status ?? 0;
+    if (status === 403) {
+      // L'intercepteur vérifie en parallèle si la session tient encore ; si elle
+      // est morte, l'écran de connexion prend la main dans la foulée.
+      this.fail('Action refusée : session expirée ou droits insuffisants. '
+        + 'Rechargez la page et reconnectez-vous.');
+    } else if (status === 401) {
+      this.fail('Session expirée. Reconnectez-vous.');
+    } else if (status === 0) {
+      this.fail(m + ' (serveur injoignable)');
+    } else {
+      this.fail(m + ' (code ' + status + ')');
+    }
+  }
 }

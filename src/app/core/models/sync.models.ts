@@ -28,6 +28,8 @@ export interface SyncConfig {
   perimeterEnabled: boolean;
   /** Réseau annoncé dans le flash : ALL | AUTOROUTE | NATIONALE. */
   roadFilter: string | null;
+  /** Pictogrammes dans le texte du flash affiché (sans effet sur l'audio). */
+  flashIcons: boolean;
 }
 
 export interface SyncConfigRequest {
@@ -46,6 +48,7 @@ export interface SyncConfigRequest {
   radioZone: string;
   perimeterEnabled: boolean;
   roadFilter: string;
+  flashIcons: boolean;
 }
 
 export interface SyncResult {
