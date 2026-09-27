@@ -1,6 +1,18 @@
+/** Un fragment du texte affiché, suivi ou non d'un panneau (AK31, AK30…). */
+export interface FlashSegment {
+  text: string;
+  icon: string | null;
+}
+
 export interface Flash {
   id: string;
+  /** Texte d'antenne : celui que la voix lit et que la régie reprend. */
   text: string;
+  /**
+   * Le même texte découpé pour l'affichage, chaque fragment suivi du panneau qui lui
+   * revient. Absent ou vide quand l'option est coupée : on affiche alors `text`.
+   */
+  segments?: FlashSegment[];
   audioUrl: string;     // URL publique du WAV (servie par le backend, /files/...)
   sampleRateHz: number;
   durationMs: number;

@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Flash, FlashModel } from '../../core/models/flash.models';
 import { FlashService } from '../../core/services/flash.service';
+import { FlashTextComponent } from '../../shared/flash-text.component';
 
 /**
  * Panneau « flash info radio » :
@@ -21,6 +22,7 @@ import { FlashService } from '../../core/services/flash.service';
   selector: 'woody-flash-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FlashTextComponent],
   template: `
     <section class="flash">
       <h3>Flash info radio</h3>
@@ -59,7 +61,7 @@ import { FlashService } from '../../core/services/flash.service';
 
       @if (flash(); as f) {
         <div class="result">
-          <p class="text">{{ f.text }}</p>
+          <p class="text"><woody-flash-text [text]="f.text" [segments]="f.segments" /></p>
           <audio #player [src]="audioSrc()" controls preload="auto"></audio>
           <div class="actions">
             <button type="button" (click)="play()">Réécouter</button>
@@ -94,7 +96,9 @@ import { FlashService } from '../../core/services/flash.service';
       button:disabled { opacity: 0.5; cursor: not-allowed; }
       button.ghost { background: transparent; color: var(--woody-accent); border: 1px solid var(--woody-accent); }
       .result { margin-top: 16px; }
-      .text { line-height: 1.5; }
+      /* 1.9 x 16 px = 30 px : la hauteur du pictogramme. En deçà, les lignes qui en
+         portent un s'écartent des autres. */
+      .text { line-height: 1.9; }
       audio { width: 100%; margin: 8px 0; }
       .err { color: var(--woody-error); }
     `,

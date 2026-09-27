@@ -10,6 +10,7 @@ import {
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Flash } from '../../core/models/flash.models';
 import { FlashService } from '../../core/services/flash.service';
+import { FlashTextComponent } from '../../shared/flash-text.component';
 
 /**
  * File d'attente « régie » : liste les flashs READY (GET /flash/pending),
@@ -19,7 +20,7 @@ import { FlashService } from '../../core/services/flash.service';
   selector: 'woody-flash-queue',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, FlashTextComponent],
   template: `
     <section class="queue">
       <header>
@@ -38,7 +39,7 @@ import { FlashService } from '../../core/services/flash.service';
           @for (f of pending(); track f.id) {
             <li [class.playing]="currentId() === f.id">
               <div class="info">
-                <p class="text">{{ f.text }}</p>
+                <p class="text"><woody-flash-text [text]="f.text" [segments]="f.segments" /></p>
                 <span class="meta">{{ f.durationMs / 1000 | number: '1.0-1' }}s · {{ f.createdAt | date: 'short' }}</span>
               </div>
               <div class="row-actions">
@@ -65,7 +66,8 @@ import { FlashService } from '../../core/services/flash.service';
       }
       li.playing { border-color: var(--woody-accent); }
       .info { min-width: 0; }
-      .text { margin: 0; line-height: 1.4; }
+      /* Voir flash-panel : l'interligne couvre la hauteur du pictogramme. */
+      .text { margin: 0; line-height: 1.9; }
       .meta { font-size: 0.78rem; color: var(--woody-muted); }
       .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
       button {
