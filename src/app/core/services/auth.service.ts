@@ -90,8 +90,46 @@ export class AuthService {
     }
   }
 
+  /**
+   * Choisit la zone de diffusion du compte connecté ; null = tout son périmètre.
+   *
+   * <p>La zone était rangée dans la configuration DATEX, unique pour toute
+   * l'instance : la société qui enregistrait la sienne écrasait celle de la
+   * précédente, et voyait sa liste. Elle appartient au compte.
+   */
+  async setZone(zone: string | null): Promise<void> {
+    this._me.set(await firstValueFrom(
+      this.http.put<Me>(`${this.base}/me/zone`, { zone })));
+  }
+
   /** Appelé par l'intercepteur lorsque l'API répond 401 : la session a expiré. */
   clear(): void {
     this._me.set(null);
+  }
+
+  /**
+   * Vérifie que la session tient encore, après un 403 dont la cause est ambiguë.
+   *
+   * <p>Session morte ⇒ retour à l'écran de connexion. Session vivante ⇒ le refus
+   * portait sur le droit, et rien ne change. L'appel renouvelle aussi le cookie
+   * CSRF, sans lequel la connexion suivante repartirait en 403.
+   *
+   * <p>Le garde d'unicité compte : une page qui enchaîne plusieurs écritures
+   * déclencherait autant d'inspections pour une seule et même session perdue.
+   */
+  private revalidating = false;
+
+  async revalidate(): Promise<void> {
+    if (this.revalidating) {
+      return;
+    }
+    this.revalidating = true;
+    try {
+      this._me.set(await firstValueFrom(this.http.get<Me>(`${this.base}/me`)));
+    } catch {
+      this._me.set(null);
+    } finally {
+      this.revalidating = false;
+    }
   }
 }

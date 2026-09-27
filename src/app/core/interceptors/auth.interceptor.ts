@@ -4,18 +4,37 @@ import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
 /**
- * Ramène l'utilisateur à l'écran de connexion quand l'API répond 401.
+ * Ramène l'utilisateur à l'écran de connexion quand sa session n'existe plus.
  *
- * <p>Sans cela, une session expirée se manifesterait par des écrans vides et des
- * erreurs sans explication : l'IHM continuerait d'appeler une API qui la refuse.
- * Le 403 n'est PAS traité ici — il signifie « authentifié mais sans le droit »,
- * et déconnecter l'utilisateur dans ce cas serait déroutant.
+ * <p>Le 401 est sans ambiguïté : la session a expiré. Le 403, lui, recouvre deux
+ * situations que rien ne distingue dans la réponse :
+ * <ul>
+ *   <li><b>droit manquant</b> — le compte est connecté mais l'action ne lui est pas
+ *       ouverte. Le déconnecter serait absurde ;</li>
+ *   <li><b>jeton CSRF périmé</b> — Spring rejette AVANT d'authentifier, donc sans
+ *       jamais dire que la session est morte. C'est ce qui arrive après chaque
+ *       redémarrage du serveur : les sessions vivent en mémoire, la page ouverte
+ *       continue d'envoyer un jeton qui ne correspond plus à rien, et toute
+ *       écriture échoue en 403 sans explication.</li>
+ * </ul>
+ *
+ * <p>On tranche en interrogeant l'API : si l'identité ne répond plus, la session
+ * est bien morte. L'appel rafraîchit au passage le cookie CSRF, ce qui remet la
+ * connexion suivante en état de marche.
  */
-export const authInterceptor: HttpInterceptorFn = (req, next) =>
-  next(req).pipe(
+export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  const auth = inject(AuthService);
+  return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
-      if (err.status === 401 && !req.url.includes('/auth/')) {
-        inject(AuthService).clear();
+      // Les appels d'authentification eux-mêmes sont exclus : les inspecter
+      // relancerait l'inspection en boucle.
+      if (!req.url.includes('/auth/')) {
+        if (err.status === 401) {
+          auth.clear();
+        } else if (err.status === 403) {
+          void auth.revalidate();
+        }
       }
       return throwError(() => err);
     }));
+};
