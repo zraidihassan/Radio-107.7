@@ -17,15 +17,6 @@ import { FlashModel } from '../../core/models/flash.models';
 /** Libellés des langues connues ; une langue inattendue s'affiche par son code. */
 const LANGUES: Record<string, string> = { fr: 'Français', en: 'English', de: 'Deutsch', es: 'Español' };
 
-/**
- * Phrase d'essai par langue, calquée sur celle du serveur pour le français — heure,
- * annonce, un événement sur un axe. Le français n'y figure pas : le serveur fournit
- * la sienne, et la dupliquer ici créerait une seconde phrase à tenir à jour.
- */
-const EXTRAITS: Record<string, string> = {
-  en: "Good morning, it's 8 o'clock. Here's your traffic update. "
-    + 'Heavy traffic on the A7 motorway towards Lyon.',
-};
 
 interface SyncForm {
   name: string;
@@ -392,7 +383,7 @@ interface LlmForm {
             <label class="full">Voix (speaker)
               <!-- Même raison : les voix sont chargées en asynchrone. -->
               <select (change)="patchV('voice', $any($event.target).value)">
-                @for (v of voices(); track v.id) {
+                @for (v of voixDeLaLangue(); track v.id) {
                   <option [value]="v.id" [selected]="v.id === vf().voice">{{ v.label }} — {{ v.gender }}</option>
                 }
               </select>
@@ -412,14 +403,10 @@ interface LlmForm {
               </button>
             </label>
           </div>
-          @if (voixImposeeParLeStyle()) {
-            <p class="note">
-              Votre bulletin est en <b>{{ langueLabel() }}</b> : il est lu par
-              <b>{{ voixDeLEssai() }}</b>, la voix déclarée par ce style — et c'est elle
-              que « Écouter » fait entendre. Le choix ci-dessus ne gouverne que le
-              bulletin français.
-            </p>
-          }
+          <p class="hint">
+            Voix et débit sont enregistrés <b>par langue</b> : ce réglage vaut pour le
+            bulletin en {{ langueLabel() }}, les autres gardent le leur.
+          </p>
           <p class="note">
             Moteur <b>Microsoft Edge TTS</b> (voix neuronales, gratuit, nécessite Internet). Les voix
             <b>Vivienne</b> / <b>Rémy</b> (Multilingual) sont les plus naturelles ; <b>Henri</b> a un côté
@@ -676,7 +663,7 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
       error: () => { /* onglet DATEX : silencieux au chargement */ },
     });
     this.tts.voices().subscribe({ next: (r) => this.voices.set(r.voices ?? []) });
-    this.tts.getConfig().subscribe({ next: (c) => this.applyTts(c) });
+    this.tts.getConfig(this.langueCompte()).subscribe({ next: (c) => this.applyTts(c) });
   }
 
   /**
@@ -705,6 +692,11 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
 
   setLang(lang: string): void {
     this.auth.setLang(lang)
+      .then(() => {
+        // Voix et débit sont propres à chaque langue : on recharge ceux de la
+        // nouvelle, sinon le menu afficherait encore ceux de la précédente.
+        this.tts.getConfig(this.langueCompte()).subscribe({ next: (c) => this.applyTts(c) });
+      })
       .then(() => this.succeed('Langue du bulletin enregistrée.'))
       .catch((e) => this.failHttp(e, 'Échec de l\'enregistrement de la langue.'));
   }
@@ -869,48 +861,32 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
   saveTts(): void {
     this.busy.set(true);
     this.message.set(null);
-    this.tts.saveConfig({ ...this.vf() }).subscribe({
+    this.tts.saveConfig({ ...this.vf(), lang: this.langueCompte() }).subscribe({
       next: (c) => { this.applyTts(c); this.succeed('Voix enregistrée.'); },
       error: (e) => this.failHttp(e, 'Échec de l\'enregistrement de la voix.'),
     });
   }
 
   /**
-   * Style qui sera réellement employé pour la langue du compte, s'il en existe un.
-   */
-  private readonly styleCourant = computed(() =>
-    this.flashModels().find((m) => (m.lang ?? 'fr').toLowerCase() === this.langueCompte()));
-
-  /**
-   * Voix que l'extrait doit faire entendre.
+   * Voix proposées : celles de la langue retenue, et elles seules.
    *
-   * <p>En français, celle du menu : l'utilisateur est précisément en train de
-   * l'essayer avant de l'enregistrer. Dans une autre langue, celle que le style
-   * déclare — car c'est elle qui lira le bulletin, et le menu ci-dessus ne gouverne
-   * que le français. Faire écouter une voix française pour un bulletin anglais
-   * renseignerait sur quelque chose qu'on n'entendra jamais.
+   * <p>Le menu montrait des voix françaises à un compte réglé en anglais : rien de
+   * ce qu'on y choisissait ne pouvait s'appliquer. La langue d'une voix se lit dans
+   * son identifiant, le serveur la renvoie, on filtre dessus.
    */
-  readonly voixDeLEssai = computed(() =>
-    this.styleCourant()?.voice?.trim() || this.vf().voice);
+  readonly voixDeLaLangue = computed(() =>
+    this.voices().filter((v) => (v.lang ?? 'fr') === this.langueCompte()));
 
-  /** Vrai quand la voix de l'essai n'est pas celle du menu : il faut le dire. */
-  readonly voixImposeeParLeStyle = computed(() =>
-    !!this.styleCourant()?.voice?.trim() && this.langueCompte() !== 'fr');
-
-  /**
-   * Phrase de l'extrait. Rien en français : le serveur a la sienne, et la recopier
-   * ici en ferait une seconde à maintenir. Dans les autres langues, une phrase de
-   * même tournure, pour que la comparaison porte sur la voix et non sur le texte.
-   */
-  private extraitDeLEssai(): string | undefined {
-    return EXTRAITS[this.langueCompte()];
+  /** Première voix de la langue, employée tant que rien n'est enregistré. */
+  private voixParDefaut(): string {
+    return this.voixDeLaLangue()[0]?.id ?? 'fr-FR-DeniseNeural';
   }
 
   playPreview(): void {
     this.previewing.set(true);
     this.message.set(null);
-    this.tts.preview({ voice: this.voixDeLEssai(), rate: this.vf().rate,
-                       text: this.extraitDeLEssai() }).subscribe({
+    this.tts.preview({ voice: this.vf().voice, rate: this.vf().rate,
+                       lang: this.langueCompte() }).subscribe({
       next: (blob) => {
         this.previewing.set(false);
         this.showPreview(blob);
@@ -991,7 +967,7 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
 
   private applyTts(c: TtsConfig): void {
     this.ttsState.set(c);
-    this.vf.set({ voice: c.voice || 'fr-FR-DeniseNeural', rate: c.rate || '+0%' });
+    this.vf.set({ voice: c.voice || this.voixParDefaut(), rate: c.rate || '+0%' });
   }
 
   private succeed(m: string): void { this.ok.set(true); this.message.set(m); this.busy.set(false); }

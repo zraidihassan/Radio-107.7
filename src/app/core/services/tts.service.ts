@@ -10,8 +10,8 @@ export class TtsService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiBaseUrl}/tts`;
 
-  getConfig(): Observable<TtsConfig> {
-    return this.http.get<TtsConfig>(`${this.base}/config`);
+  getConfig(lang?: string): Observable<TtsConfig> {
+    return this.http.get<TtsConfig>(`${this.base}/config`, { params: lang ? { lang } : {} });
   }
 
   saveConfig(config: TtsConfig): Observable<TtsConfig> {
