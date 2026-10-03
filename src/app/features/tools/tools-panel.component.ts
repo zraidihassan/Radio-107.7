@@ -361,11 +361,16 @@ interface LlmForm {
             <!-- Préférence de COMPTE, pas configuration partagée : elle part aussitôt
                  sur /me/lang, sans attendre « Enregistrer », et se retrouve à la
                  prochaine connexion depuis n'importe quel poste. -->
+            <!-- [selected] par option, et non [value] sur le select : les options
+                 sont rendues APRÈS l'application du binding — et ici elles arrivent
+                 même plus tard encore, les langues étant déduites des styles chargés
+                 en asynchrone. Le select retombait donc sur sa première entrée, et la
+                 préférence enregistrée semblait perdue à chaque réouverture. Même
+                 cause et même remède que le sélecteur de zone, plus haut. -->
             <label class="full">Langue du bulletin
-              <select [value]="auth.me()?.lang ?? 'fr'"
-                      (change)="setLang($any($event.target).value)">
+              <select (change)="setLang($any($event.target).value)">
                 @for (l of langues(); track l.code) {
-                  <option [value]="l.code">{{ l.label }}</option>
+                  <option [value]="l.code" [selected]="l.code === langueCompte()">{{ l.label }}</option>
                 }
               </select>
             </label>
@@ -375,9 +380,10 @@ interface LlmForm {
             </p>
 
             <label class="full">Voix (speaker)
-              <select [value]="vf().voice" (change)="patchV('voice', $any($event.target).value)">
+              <!-- Même raison : les voix sont chargées en asynchrone. -->
+              <select (change)="patchV('voice', $any($event.target).value)">
                 @for (v of voices(); track v.id) {
-                  <option [value]="v.id">{{ v.label }} — {{ v.gender }}</option>
+                  <option [value]="v.id" [selected]="v.id === vf().voice">{{ v.label }} — {{ v.gender }}</option>
                 }
               </select>
             </label>
@@ -661,6 +667,9 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
    * <p>Déduites des modèles plutôt qu'écrites en dur : déposer un skill allemand
    * dans `skills/` suffira à le voir apparaître ici, sans toucher à l'IHM.
    */
+  /** Langue mémorisée sur le compte ; « fr » tant que rien n'est choisi. */
+  readonly langueCompte = computed(() => (this.auth.me()?.lang ?? 'fr').toLowerCase());
+
   readonly langues = computed(() => {
     const vues = new Map<string, string>([['fr', 'Français']]);
     for (const m of this.flashModels()) {
