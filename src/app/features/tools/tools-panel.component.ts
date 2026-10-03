@@ -11,12 +11,10 @@ import { TtsService } from '../../core/services/tts.service';
 import { TtsConfig, TtsVoice } from '../../core/models/tts.models';
 import { AuthService } from '../../core/services/auth.service';
 import { OverlayService } from '../../core/services/overlay.service';
-import { FlashService } from '../../core/services/flash.service';
 import { DrapeauComponent } from '../../shared/drapeau.component';
-import { FlashModel } from '../../core/models/flash.models';
+import { LanguesService } from '../../core/services/langues.service';
 
 /** Libellés des langues connues ; une langue inattendue s'affiche par son code. */
-const LANGUES: Record<string, string> = { fr: 'Français', en: 'English', de: 'Deutsch', es: 'Español' };
 
 
 interface SyncForm {
@@ -377,7 +375,7 @@ interface LlmForm {
               <span class="avec-drapeau">
                 <woody-drapeau [lang]="langueCompte()" [size]="15" />
                 <select (change)="setLang($any($event.target).value)">
-                  @for (l of langues(); track l.code) {
+                  @for (l of langues.disponibles(); track l.code) {
                     <option [value]="l.code" [selected]="l.code === langueCompte()">{{ l.label }}</option>
                   }
                 </select>
@@ -552,8 +550,8 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
   readonly tab = signal<'llm' | 'datex' | 'voix'>(this.auth.isAdmin() ? 'llm' : 'voix');
 
   /** Styles disponibles : ils portent les langues proposées ci-dessus. */
-  private readonly flashService = inject(FlashService);
-  readonly flashModels = signal<FlashModel[]>([]);
+  /** Langues disponibles : déduites des styles, par un service partagé avec l'écran principal. */
+  protected readonly langues = inject(LanguesService);
 
   // --- DATEX ---
   readonly f = signal<SyncForm>({
@@ -662,12 +660,6 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
         error: () => this.fail('Impossible de charger la configuration LLM.'),
       });
     }
-    this.flashService.models().subscribe({
-      next: (list) => this.flashModels.set(list),
-      error: () => {
-        /* liste indisponible : seul le français reste proposé */
-      },
-    });
     this.sync.getConfig().subscribe({
       next: (c) => this.applyConfig(c),
       error: () => { /* onglet DATEX : silencieux au chargement */ },
@@ -676,29 +668,11 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
     this.tts.getConfig(this.langueCompte()).subscribe({ next: (c) => this.applyTts(c) });
   }
 
-  /**
-   * Langues proposées : celles que les styles déclarent savoir écrire.
-   *
-   * <p>Déduites des modèles plutôt qu'écrites en dur : déposer un skill allemand
-   * dans `skills/` suffira à le voir apparaître ici, sans toucher à l'IHM.
-   */
   /** Langue mémorisée sur le compte ; « fr » tant que rien n'est choisi. */
   readonly langueCompte = computed(() => (this.auth.me()?.lang ?? 'fr').toLowerCase());
 
-  /** Libellé de la langue du compte, pour le message ci-dessus. */
-  readonly langueLabel = computed(() =>
-    LANGUES[this.langueCompte()] ?? this.langueCompte().toUpperCase());
-
-  readonly langues = computed(() => {
-    const vues = new Map<string, string>([['fr', 'Français']]);
-    for (const m of this.flashModels()) {
-      const code = (m.lang ?? 'fr').toLowerCase();
-      if (!vues.has(code)) {
-        vues.set(code, LANGUES[code] ?? code.toUpperCase());
-      }
-    }
-    return [...vues].map(([code, label]) => ({ code, label }));
-  });
+  /** Libellé de cette langue, pour les messages. */
+  readonly langueLabel = computed(() => this.langues.label(this.langueCompte()));
 
   setLang(lang: string): void {
     this.auth.setLang(lang)

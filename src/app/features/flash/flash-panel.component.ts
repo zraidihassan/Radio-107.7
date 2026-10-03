@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  effect,
   ElementRef,
   OnInit,
   computed,
@@ -127,12 +128,26 @@ export class FlashPanelComponent implements OnInit {
     () => this.models().find((m) => m.id === this.selectedModel())?.description ?? '',
   );
 
+  constructor() {
+    // La langue peut changer pendant que ce panneau est à l'écran — la bascule est
+    // dans le coin, au-dessus. Le style suit alors, sinon on viendrait de choisir
+    // l'anglais et le bouton produirait encore un bulletin français.
+    effect(() => {
+      const langue = (this.auth.me()?.lang ?? 'fr').toLowerCase();
+      const liste = this.models();
+      if (liste.length) {
+        this.selectedModel.set(this.styleDeLangue(liste, langue));
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.flashService.models().subscribe({
       next: (list) => {
         this.models.set(list);
         if (list.length && !this.selectedModel()) {
-          this.selectedModel.set(this.styleDeLaLangue(list));
+          this.selectedModel.set(
+            this.styleDeLangue(list, (this.auth.me()?.lang ?? 'fr').toLowerCase()));
         }
       },
       error: () => {
@@ -148,9 +163,8 @@ export class FlashPanelComponent implements OnInit {
    * qui est le français. L'utilisateur garde la main : la liste reste ouverte, ce
    * choix n'est qu'un point de départ.
    */
-  private styleDeLaLangue(list: FlashModel[]): string {
-    const voulue = (this.auth.me()?.lang ?? 'fr').toLowerCase();
-    const trouve = list.find((m) => (m.lang ?? 'fr').toLowerCase() === voulue);
+  private styleDeLangue(list: FlashModel[], langue: string): string {
+    const trouve = list.find((m) => (m.lang ?? 'fr').toLowerCase() === langue);
     return (trouve ?? list[0]).id;
   }
 

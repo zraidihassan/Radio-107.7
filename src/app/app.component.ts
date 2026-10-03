@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ChatbotWidgetComponent } from './features/chatbot/chatbot-widget.component';
 import { DrapeauComponent } from './shared/drapeau.component';
+import { LanguesService } from './core/services/langues.service';
 import { FlashPanelComponent } from './features/flash/flash-panel.component';
 import { FlashQueueComponent } from './features/flash/flash-queue.component';
 import { ToolsPanelComponent } from './features/tools/tools-panel.component';
@@ -40,12 +41,23 @@ import { LoginComponent } from './features/auth/login.component';
     <button type="button" class="corner-btn tools-btn" (click)="toolsOpen.set(true)"
             title="Réglages — voix des flashs et source DATEX" aria-label="Réglages">🛠️</button>
 
-    <!-- Repère de langue : l'exploitant voit d'un coup d'œil dans quelle langue le
-         prochain bulletin sortira, sans ouvrir la configuration. Il n'est pas
-         cliquable — c'est une information, le réglage est dans « Voix ». -->
-    <span class="corner-btn langue-badge" [title]="'Bulletin en ' + (auth.me()?.lang === 'en' ? 'anglais' : 'français')">
-      <woody-drapeau [lang]="auth.me()?.lang ?? 'fr'" [size]="16" />
-    </span>
+    <!-- Bascule de langue. Le drapeau est la surface visible ; la liste native est
+         posée dessus, transparente et à la même taille. On garde ainsi le sélecteur
+         plein écran du téléphone et la navigation au clavier, qu'une liste réécrite
+         en HTML aurait perdus — tout en n'occupant qu'une pastille d'angle.
+         La liste n'apparaît que s'il y a un choix à faire. -->
+    @if (langues.plusieurs()) {
+      <span class="corner-btn langue-badge">
+        <woody-drapeau [lang]="auth.me()?.lang ?? 'fr'" [size]="16" />
+        <select class="langue-select" aria-label="Langue du bulletin"
+                [title]="'Bulletin en ' + langues.label(auth.me()?.lang ?? 'fr') + ' — cliquez pour changer'"
+                (change)="changerLangue($any($event.target).value)">
+          @for (l of langues.disponibles(); track l.code) {
+            <option [value]="l.code" [selected]="l.code === (auth.me()?.lang ?? 'fr')">{{ l.label }}</option>
+          }
+        </select>
+      </span>
+    }
 
     <button type="button" class="corner-btn logout-btn" (click)="auth.logout()"
             [title]="'Connecté : ' + (auth.me()?.username ?? '') + ' — ' + (auth.me()?.perimeter ?? '')"
@@ -92,10 +104,16 @@ import { LoginComponent } from './features/auth/login.component';
          position fixe à droite ne convient aux deux. */
       .langue-badge {
         left: 16px; right: auto; background: var(--woody-surface);
-        border: 1px solid var(--woody-border); cursor: default;
+        border: 1px solid var(--woody-border);
         display: inline-flex; align-items: center; justify-content: center;
       }
-      .langue-badge:hover { filter: none; }
+      /* Invisible mais bien là : c'est elle qui reçoit le clic, ouvre la liste
+         native et prend le focus au clavier. Le drapeau, lui, ne fait que se
+         montrer. */
+      .langue-select {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        opacity: 0; cursor: pointer; border: none; padding: 0;
+      }
       .boot { text-align: center; margin-top: 40vh; color: var(--woody-muted); }
 
       /* Téléphone : les quatre boutons d'angle sont resserrés pour tenir sous la
@@ -116,6 +134,7 @@ import { LoginComponent } from './features/auth/login.component';
 })
 export class AppComponent {
   protected readonly auth = inject(AuthService);
+  protected readonly langues = inject(LanguesService);
   protected readonly toolsOpen = signal(false);
   protected readonly mappingOpen = signal(false);
   protected readonly zonesOpen = signal(false);
@@ -126,5 +145,17 @@ export class AppComponent {
     // Rétablit la session au chargement. Le même appel récupère le cookie CSRF,
     // sans lequel la toute première connexion serait rejetée en 403.
     void this.auth.restore();
+  }
+
+  /**
+   * Bascule la langue du bulletin depuis l'écran principal.
+   *
+   * <p>Le changement est enregistré sur le compte : on le retrouve à la prochaine
+   * connexion, comme depuis la fenêtre de configuration. Un échec laisse la langue
+   * précédente — le drapeau, qui suit le compte, ne bougera donc pas, et l'absence
+   * de changement visible dit l'échec sans qu'on ait à l'annoncer.
+   */
+  protected changerLangue(code: string): void {
+    void this.auth.setLang(code);
   }
 }
