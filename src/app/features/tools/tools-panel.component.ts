@@ -17,6 +17,16 @@ import { FlashModel } from '../../core/models/flash.models';
 /** Libellés des langues connues ; une langue inattendue s'affiche par son code. */
 const LANGUES: Record<string, string> = { fr: 'Français', en: 'English', de: 'Deutsch', es: 'Español' };
 
+/**
+ * Phrase d'essai par langue, calquée sur celle du serveur pour le français — heure,
+ * annonce, un événement sur un axe. Le français n'y figure pas : le serveur fournit
+ * la sienne, et la dupliquer ici créerait une seconde phrase à tenir à jour.
+ */
+const EXTRAITS: Record<string, string> = {
+  en: "Good morning, it's 8 o'clock. Here's your traffic update. "
+    + 'Heavy traffic on the A7 motorway towards Lyon.',
+};
+
 interface SyncForm {
   name: string;
   sourceType: SyncSourceType;
@@ -402,6 +412,14 @@ interface LlmForm {
               </button>
             </label>
           </div>
+          @if (voixImposeeParLeStyle()) {
+            <p class="note">
+              Votre bulletin est en <b>{{ langueLabel() }}</b> : il est lu par
+              <b>{{ voixDeLEssai() }}</b>, la voix déclarée par ce style — et c'est elle
+              que « Écouter » fait entendre. Le choix ci-dessus ne gouverne que le
+              bulletin français.
+            </p>
+          }
           <p class="note">
             Moteur <b>Microsoft Edge TTS</b> (voix neuronales, gratuit, nécessite Internet). Les voix
             <b>Vivienne</b> / <b>Rémy</b> (Multilingual) sont les plus naturelles ; <b>Henri</b> a un côté
@@ -670,6 +688,10 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
   /** Langue mémorisée sur le compte ; « fr » tant que rien n'est choisi. */
   readonly langueCompte = computed(() => (this.auth.me()?.lang ?? 'fr').toLowerCase());
 
+  /** Libellé de la langue du compte, pour le message ci-dessus. */
+  readonly langueLabel = computed(() =>
+    LANGUES[this.langueCompte()] ?? this.langueCompte().toUpperCase());
+
   readonly langues = computed(() => {
     const vues = new Map<string, string>([['fr', 'Français']]);
     for (const m of this.flashModels()) {
@@ -853,10 +875,42 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Style qui sera réellement employé pour la langue du compte, s'il en existe un.
+   */
+  private readonly styleCourant = computed(() =>
+    this.flashModels().find((m) => (m.lang ?? 'fr').toLowerCase() === this.langueCompte()));
+
+  /**
+   * Voix que l'extrait doit faire entendre.
+   *
+   * <p>En français, celle du menu : l'utilisateur est précisément en train de
+   * l'essayer avant de l'enregistrer. Dans une autre langue, celle que le style
+   * déclare — car c'est elle qui lira le bulletin, et le menu ci-dessus ne gouverne
+   * que le français. Faire écouter une voix française pour un bulletin anglais
+   * renseignerait sur quelque chose qu'on n'entendra jamais.
+   */
+  readonly voixDeLEssai = computed(() =>
+    this.styleCourant()?.voice?.trim() || this.vf().voice);
+
+  /** Vrai quand la voix de l'essai n'est pas celle du menu : il faut le dire. */
+  readonly voixImposeeParLeStyle = computed(() =>
+    !!this.styleCourant()?.voice?.trim() && this.langueCompte() !== 'fr');
+
+  /**
+   * Phrase de l'extrait. Rien en français : le serveur a la sienne, et la recopier
+   * ici en ferait une seconde à maintenir. Dans les autres langues, une phrase de
+   * même tournure, pour que la comparaison porte sur la voix et non sur le texte.
+   */
+  private extraitDeLEssai(): string | undefined {
+    return EXTRAITS[this.langueCompte()];
+  }
+
   playPreview(): void {
     this.previewing.set(true);
     this.message.set(null);
-    this.tts.preview({ ...this.vf() }).subscribe({
+    this.tts.preview({ voice: this.voixDeLEssai(), rate: this.vf().rate,
+                       text: this.extraitDeLEssai() }).subscribe({
       next: (blob) => {
         this.previewing.set(false);
         this.showPreview(blob);

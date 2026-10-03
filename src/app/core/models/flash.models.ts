@@ -34,4 +34,6 @@ export interface FlashModel {
   description: string;
   /** Langue du style (« fr », « en »…), pour présélectionner celui du compte. */
   lang?: string;
+  /** Voix déclarée par le style ; absente = voix configurée dans l'onglet « Voix ». */
+  voice?: string;
 }
