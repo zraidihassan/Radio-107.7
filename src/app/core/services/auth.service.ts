@@ -11,6 +11,8 @@ export interface Me {
   role: string;
   perimeter: string;
   zone: string | null;
+  /** Langue du bulletin mémorisée sur le compte ; « fr » par défaut. */
+  lang: string;
   admin: boolean;
 }
 
@@ -100,6 +102,18 @@ export class AuthService {
   async setZone(zone: string | null): Promise<void> {
     this._me.set(await firstValueFrom(
       this.http.put<Me>(`${this.base}/me/zone`, { zone })));
+  }
+
+  /**
+   * Choisit la langue du bulletin pour le compte connecté, et la mémorise.
+   *
+   * <p>Enregistrée aussitôt, sans bouton « Enregistrer » : c'est une préférence
+   * d'utilisateur, pas une configuration à valider. On la retrouve à la prochaine
+   * connexion, depuis n'importe quel poste.
+   */
+  async setLang(lang: string): Promise<void> {
+    this._me.set(await firstValueFrom(
+      this.http.put<Me>(`${this.base}/me/lang`, { lang })));
   }
 
   /** Appelé par l'intercepteur lorsque l'API répond 401 : la session a expiré. */

@@ -32,4 +32,6 @@ export interface FlashModel {
   id: string;
   label: string;
   description: string;
+  /** Langue du style (« fr », « en »…), pour présélectionner celui du compte. */
+  lang?: string;
 }

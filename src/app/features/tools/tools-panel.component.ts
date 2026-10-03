@@ -11,6 +11,11 @@ import { TtsService } from '../../core/services/tts.service';
 import { TtsConfig, TtsVoice } from '../../core/models/tts.models';
 import { AuthService } from '../../core/services/auth.service';
 import { OverlayService } from '../../core/services/overlay.service';
+import { FlashService } from '../../core/services/flash.service';
+import { FlashModel } from '../../core/models/flash.models';
+
+/** Libellés des langues connues ; une langue inattendue s'affiche par son code. */
+const LANGUES: Record<string, string> = { fr: 'Français', en: 'English', de: 'Deutsch', es: 'Español' };
 
 interface SyncForm {
   name: string;
@@ -353,6 +358,22 @@ interface LlmForm {
           }
         } @else {
           <div class="grid">
+            <!-- Préférence de COMPTE, pas configuration partagée : elle part aussitôt
+                 sur /me/lang, sans attendre « Enregistrer », et se retrouve à la
+                 prochaine connexion depuis n'importe quel poste. -->
+            <label class="full">Langue du bulletin
+              <select [value]="auth.me()?.lang ?? 'fr'"
+                      (change)="setLang($any($event.target).value)">
+                @for (l of langues(); track l.code) {
+                  <option [value]="l.code">{{ l.label }}</option>
+                }
+              </select>
+            </label>
+            <p class="hint full">
+              Mémorisée sur votre compte : le style correspondant sera présélectionné
+              à la génération. Le texte lu change de langue, pas l'interface.
+            </p>
+
             <label class="full">Voix (speaker)
               <select [value]="vf().voice" (change)="patchV('voice', $any($event.target).value)">
                 @for (v of voices(); track v.id) {
@@ -509,6 +530,10 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
   /** L'administrateur arrive sur le LLM ; une société sur la voix, son premier réglage. */
   readonly tab = signal<'llm' | 'datex' | 'voix'>(this.auth.isAdmin() ? 'llm' : 'voix');
 
+  /** Styles disponibles : ils portent les langues proposées ci-dessus. */
+  private readonly flashService = inject(FlashService);
+  readonly flashModels = signal<FlashModel[]>([]);
+
   // --- DATEX ---
   readonly f = signal<SyncForm>({
     name: 'rec', sourceType: 'SFTP', host: '', port: 22, user: '', password: '',
@@ -616,12 +641,41 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
         error: () => this.fail('Impossible de charger la configuration LLM.'),
       });
     }
+    this.flashService.models().subscribe({
+      next: (list) => this.flashModels.set(list),
+      error: () => {
+        /* liste indisponible : seul le français reste proposé */
+      },
+    });
     this.sync.getConfig().subscribe({
       next: (c) => this.applyConfig(c),
       error: () => { /* onglet DATEX : silencieux au chargement */ },
     });
     this.tts.voices().subscribe({ next: (r) => this.voices.set(r.voices ?? []) });
     this.tts.getConfig().subscribe({ next: (c) => this.applyTts(c) });
+  }
+
+  /**
+   * Langues proposées : celles que les styles déclarent savoir écrire.
+   *
+   * <p>Déduites des modèles plutôt qu'écrites en dur : déposer un skill allemand
+   * dans `skills/` suffira à le voir apparaître ici, sans toucher à l'IHM.
+   */
+  readonly langues = computed(() => {
+    const vues = new Map<string, string>([['fr', 'Français']]);
+    for (const m of this.flashModels()) {
+      const code = (m.lang ?? 'fr').toLowerCase();
+      if (!vues.has(code)) {
+        vues.set(code, LANGUES[code] ?? code.toUpperCase());
+      }
+    }
+    return [...vues].map(([code, label]) => ({ code, label }));
+  });
+
+  setLang(lang: string): void {
+    this.auth.setLang(lang)
+      .then(() => this.succeed('Langue du bulletin enregistrée.'))
+      .catch((e) => this.failHttp(e, 'Échec de l\'enregistrement de la langue.'));
   }
 
   switchTab(t: 'llm' | 'datex' | 'voix'): void {

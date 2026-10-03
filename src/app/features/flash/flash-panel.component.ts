@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Flash, FlashModel } from '../../core/models/flash.models';
 import { FlashService } from '../../core/services/flash.service';
+import { AuthService } from '../../core/services/auth.service';
 import { FlashTextComponent } from '../../shared/flash-text.component';
 
 /**
@@ -106,6 +107,7 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
 })
 export class FlashPanelComponent implements OnInit {
   private readonly flashService = inject(FlashService);
+  private readonly auth = inject(AuthService);
   private readonly player = viewChild<ElementRef<HTMLAudioElement>>('player');
 
   readonly customText = signal('');
@@ -130,13 +132,26 @@ export class FlashPanelComponent implements OnInit {
       next: (list) => {
         this.models.set(list);
         if (list.length && !this.selectedModel()) {
-          this.selectedModel.set(list[0].id);
+          this.selectedModel.set(this.styleDeLaLangue(list));
         }
       },
       error: () => {
         /* liste indisponible : la génération utilisera le style par défaut côté serveur */
       },
     });
+  }
+
+  /**
+   * Style présélectionné : le premier qui parle la langue mémorisée sur le compte.
+   *
+   * <p>À défaut — langue sans style installé — on retombe sur le premier de la liste,
+   * qui est le français. L'utilisateur garde la main : la liste reste ouverte, ce
+   * choix n'est qu'un point de départ.
+   */
+  private styleDeLaLangue(list: FlashModel[]): string {
+    const voulue = (this.auth.me()?.lang ?? 'fr').toLowerCase();
+    const trouve = list.find((m) => (m.lang ?? 'fr').toLowerCase() === voulue);
+    return (trouve ?? list[0]).id;
   }
 
   generate(): void {
