@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ChatbotWidgetComponent } from './features/chatbot/chatbot-widget.component';
+import { DrapeauComponent } from './shared/drapeau.component';
 import { FlashPanelComponent } from './features/flash/flash-panel.component';
 import { FlashQueueComponent } from './features/flash/flash-queue.component';
 import { ToolsPanelComponent } from './features/tools/tools-panel.component';
@@ -16,7 +17,7 @@ import { LoginComponent } from './features/auth/login.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChatbotWidgetComponent, FlashPanelComponent, FlashQueueComponent,
     ToolsPanelComponent, SyncStatusComponent, MappingEditorComponent, ZoneEditorComponent,
-    LoginComponent],
+    LoginComponent, DrapeauComponent],
   template: `
     @if (!auth.checked()) {
       <p class="boot">Chargement…</p>
@@ -38,6 +39,13 @@ import { LoginComponent } from './features/auth/login.component';
          expose une clé d'API. -->
     <button type="button" class="corner-btn tools-btn" (click)="toolsOpen.set(true)"
             title="Réglages — voix des flashs et source DATEX" aria-label="Réglages">🛠️</button>
+
+    <!-- Repère de langue : l'exploitant voit d'un coup d'œil dans quelle langue le
+         prochain bulletin sortira, sans ouvrir la configuration. Il n'est pas
+         cliquable — c'est une information, le réglage est dans « Voix ». -->
+    <span class="corner-btn langue-badge" [title]="'Bulletin en ' + (auth.me()?.lang === 'en' ? 'anglais' : 'français')">
+      <woody-drapeau [lang]="auth.me()?.lang ?? 'fr'" [size]="16" />
+    </span>
 
     <button type="button" class="corner-btn logout-btn" (click)="auth.logout()"
             [title]="'Connecté : ' + (auth.me()?.username ?? '') + ' — ' + (auth.me()?.perimeter ?? '')"
@@ -79,6 +87,15 @@ import { LoginComponent } from './features/auth/login.component';
       .mapping-btn { right: 116px; }
       .zones-btn { right: 166px; }
       .logout-btn { right: 16px; background: #64748b; }
+      /* À GAUCHE, et non dans la grappe de droite : celle-ci compte deux boutons
+         pour une société et quatre pour l'administrateur, si bien qu'aucune
+         position fixe à droite ne convient aux deux. */
+      .langue-badge {
+        left: 16px; right: auto; background: var(--woody-surface);
+        border: 1px solid var(--woody-border); cursor: default;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      .langue-badge:hover { filter: none; }
       .boot { text-align: center; margin-top: 40vh; color: var(--woody-muted); }
 
       /* Téléphone : les quatre boutons d'angle sont resserrés pour tenir sous la
@@ -89,6 +106,7 @@ import { LoginComponent } from './features/auth/login.component';
         .demo p { font-size: 0.92rem; }
         .corner-btn { top: 12px; width: 38px; height: 38px; font-size: 1rem; }
         .logout-btn { right: 12px; }
+        .langue-badge { left: 12px; }
         .tools-btn { right: 56px; }
         .mapping-btn { right: 100px; }
         .zones-btn { right: 144px; }

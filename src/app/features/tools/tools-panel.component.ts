@@ -12,6 +12,7 @@ import { TtsConfig, TtsVoice } from '../../core/models/tts.models';
 import { AuthService } from '../../core/services/auth.service';
 import { OverlayService } from '../../core/services/overlay.service';
 import { FlashService } from '../../core/services/flash.service';
+import { DrapeauComponent } from '../../shared/drapeau.component';
 import { FlashModel } from '../../core/models/flash.models';
 
 /** Libellés des langues connues ; une langue inattendue s'affiche par son code. */
@@ -61,7 +62,7 @@ interface LlmForm {
   selector: 'woody-tools-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe],
+  imports: [DatePipe, DrapeauComponent],
   template: `
     <div class="backdrop" (click)="close.emit()"></div>
     <div class="modal" role="dialog" aria-label="Configuration">
@@ -369,11 +370,18 @@ interface LlmForm {
                  préférence enregistrée semblait perdue à chaque réouverture. Même
                  cause et même remède que le sélecteur de zone, plus haut. -->
             <label class="full">Langue du bulletin
-              <select (change)="setLang($any($event.target).value)">
-                @for (l of langues(); track l.code) {
-                  <option [value]="l.code" [selected]="l.code === langueCompte()">{{ l.label }}</option>
-                }
-              </select>
+              <!-- Le drapeau est À CÔTÉ de la liste, pas dedans : un <option> HTML
+                   ne peut contenir que du texte, aucune image. Le mettre dehors
+                   garde la liste native — donc le sélecteur du téléphone et le
+                   clavier — là où une liste réécrite les aurait perdus. -->
+              <span class="avec-drapeau">
+                <woody-drapeau [lang]="langueCompte()" [size]="15" />
+                <select (change)="setLang($any($event.target).value)">
+                  @for (l of langues(); track l.code) {
+                    <option [value]="l.code" [selected]="l.code === langueCompte()">{{ l.label }}</option>
+                  }
+                </select>
+              </span>
             </label>
             <p class="hint full">
               Mémorisée sur votre compte : le style correspondant sera présélectionné
@@ -483,6 +491,8 @@ interface LlmForm {
       .model-row input { flex: 1; }
       button.sm { padding: 0 10px; font-size: 0.85rem; }
       .hint { font-size: 0.72rem; color: var(--woody-muted); margin-top: 2px; }
+      .avec-drapeau { display: flex; align-items: center; gap: 8px; }
+      .avec-drapeau select { flex: 1; }
       fieldset.radios { grid-column: 1 / -1; border: 1px solid var(--woody-border);
         border-radius: 8px; padding: 8px 12px 10px; margin: 0; }
       fieldset.radios legend { font-size: 0.8rem; color: var(--woody-muted); padding: 0 4px; }
