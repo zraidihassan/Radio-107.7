@@ -26,6 +26,8 @@ export interface FlashRequest {
   /** Catégories d'axes retenues pour le bulletin ; omis = toutes. */
   roads?: string[];
   model?: string;       // id du modèle de style ; sinon style par défaut
+  /** COMPLET (défaut) ou DIFFERENTIEL : seulement ce qui a changé depuis la dernière diffusion. */
+  mode?: 'COMPLET' | 'DIFFERENTIEL';
 }
 
 export interface FlashModel {

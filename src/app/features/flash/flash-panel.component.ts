@@ -51,6 +51,23 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
         placeholder="Texte imposé (optionnel — sinon rédigé depuis les événements)"
       ></textarea>
 
+      <!-- Le mode n'est pas un style : il gouverne la SÉLECTION des événements, pas la
+           manière de les dire. D'où un contrôle à part de la liste ci-dessus, qui
+           porte déjà le ton et la langue. -->
+      <fieldset class="modes">
+        <legend>Contenu</legend>
+        <label class="rb">
+          <input type="radio" name="mode" [checked]="mode() === 'COMPLET'"
+                 (change)="mode.set('COMPLET')" />
+          Complet — tout ce qui est en cours
+        </label>
+        <label class="rb">
+          <input type="radio" name="mode" [checked]="mode() === 'DIFFERENTIEL'"
+                 (change)="mode.set('DIFFERENTIEL')" />
+          Mises à jour — ce qui a changé depuis la dernière diffusion
+        </label>
+      </fieldset>
+
       <div class="actions">
         <button type="button" (click)="generate()" [disabled]="loading()">
           {{ loading() ? 'Génération…' : 'Générer le flash' }}
@@ -91,6 +108,12 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
         color: var(--woody-text); font-family: inherit;
       }
       .actions { display: flex; gap: 8px; margin-top: 10px; }
+      .modes { border: 1px solid var(--woody-border); border-radius: 10px;
+        padding: 6px 12px 10px; margin: 10px 0 0; }
+      .modes legend { font-size: 0.8rem; color: var(--woody-muted); padding: 0 4px; }
+      .modes .rb { display: flex; flex-direction: row; align-items: center; gap: 8px;
+        font-size: 0.85rem; padding: 2px 0; }
+      .modes .rb input { width: auto; }
       button {
         border: none; background: var(--woody-accent); color: #fff;
         border-radius: 10px; padding: 8px 14px; cursor: pointer;
@@ -111,6 +134,8 @@ export class FlashPanelComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly player = viewChild<ElementRef<HTMLAudioElement>>('player');
 
+  /** Complet par défaut : c'est le bulletin qui ne ment jamais par omission. */
+  readonly mode = signal<'COMPLET' | 'DIFFERENTIEL'>('COMPLET');
   readonly customText = signal('');
   readonly flash = signal<Flash | null>(null);
   readonly loading = signal(false);
@@ -180,6 +205,7 @@ export class FlashPanelComponent implements OnInit {
         // des événements que l'assistant, lui, cite bien.
         maxEvents: 8,
         model: this.selectedModel() || undefined,
+        mode: this.mode(),
       })
       .subscribe({
       next: (f) => {
