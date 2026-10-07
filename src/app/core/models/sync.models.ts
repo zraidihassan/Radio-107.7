@@ -15,7 +15,10 @@ export interface SyncConfig {
   enabled: boolean;
   pollSeconds: number;
   passwordSet: boolean;    // un mot de passe est enregistré (jamais renvoyé en clair)
+  /** Dernière TENTATIVE de synchro (la plupart ne trouvent rien de neuf). */
   lastSyncAt: string | null;
+  /** Dernière donnée effectivement reçue : l'âge réel de l'information diffusée. */
+  lastDataAt: string | null;
   lastKeepAliveAt: string | null;
   lastStatus: string | null;
   lastOk: boolean;
