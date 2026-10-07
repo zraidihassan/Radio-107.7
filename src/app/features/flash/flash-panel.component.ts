@@ -51,9 +51,12 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
         placeholder="Texte imposé (optionnel — sinon rédigé depuis les événements)"
       ></textarea>
 
-      <!-- Le mode n'est pas un style : il gouverne la SÉLECTION des événements, pas la
-           manière de les dire. D'où un contrôle à part de la liste ci-dessus, qui
-           porte déjà le ton et la langue. -->
+      <!-- Le mode n'est pas un style : il gouverne la HIÉRARCHIE du bulletin, pas la
+           manière de le dire. D'où un contrôle à part de la liste ci-dessus, qui
+           porte déjà le ton et la langue.
+           Les deux modes couvrent le même périmètre : « Mises à jour » ne tait rien,
+           il développe le neuf et ramasse le reste en un rappel — comme un flash du
+           107.7, qui repasse tous les quarts d'heure devant un auditoire renouvelé. -->
       <fieldset class="modes">
         <legend>Contenu</legend>
         <label class="rb">
@@ -64,7 +67,7 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
         <label class="rb">
           <input type="radio" name="mode" [checked]="mode() === 'DIFFERENTIEL'"
                  (change)="mode.set('DIFFERENTIEL')" />
-          Mises à jour — ce qui a changé depuis la dernière diffusion
+          Mises à jour — le neuf développé, ce qui dure en rappel
         </label>
       </fieldset>
 
