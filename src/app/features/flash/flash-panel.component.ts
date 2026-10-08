@@ -69,6 +69,21 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
                  (change)="mode.set('DIFFERENTIEL')" />
           Mises à jour — le neuf développé, ce qui dure en rappel
         </label>
+
+        <!-- Combien d'événements le bulletin couvre. C'était figé à 8 dans le code,
+             sans rien à l'écran pour le dire : sur un périmètre qui en comptait 49,
+             l'utilisateur recevait huit événements et en concluait que le filtrage
+             perdait le reste. Un plafond qui tronque en silence est pire qu'un
+             plafond bas. -->
+        <label class="nb">
+          Événements couverts
+          <select (change)="maxEvents.set(+$any($event.target).value)">
+            @for (n of PALIERS; track n) {
+              <option [value]="n" [selected]="n === maxEvents()">{{ n }}</option>
+            }
+          </select>
+          <small>{{ apercu() }}</small>
+        </label>
       </fieldset>
 
       <div class="actions">
@@ -117,6 +132,10 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
       .modes .rb { display: flex; flex-direction: row; align-items: center; gap: 8px;
         font-size: 0.85rem; padding: 2px 0; }
       .modes .rb input { width: auto; }
+      .modes .nb { display: flex; flex-direction: row; align-items: center; gap: 8px;
+                   margin-top: 6px; flex-wrap: wrap; }
+      .modes .nb select { width: auto; }
+      .modes .nb small { color: var(--woody-muted); font-size: 0.75rem; }
       button {
         border: none; background: var(--woody-accent); color: #fff;
         border-radius: 10px; padding: 8px 14px; cursor: pointer;
@@ -139,6 +158,25 @@ export class FlashPanelComponent implements OnInit {
 
   /** Complet par défaut : c'est le bulletin qui ne ment jamais par omission. */
   readonly mode = signal<'COMPLET' | 'DIFFERENTIEL'>('COMPLET');
+
+  /**
+   * Paliers proposés, et non un champ libre : au-delà d'une vingtaine d'événements
+   * le bulletin dépasse les trois minutes et cesse d'être un flash. Les bornes sont
+   * donc un garde-fou, pas une préférence.
+   */
+  readonly PALIERS = [5, 8, 12, 20, 30] as const;
+
+  /**
+   * Huit par défaut, la valeur qui était figée dans le code — on ne change pas ce
+   * que reçoit quelqu'un qui ne touche à rien.
+   */
+  readonly maxEvents = signal(8);
+
+  /** Durée d'antenne attendue : ~11 s par événement, mesuré sur les bulletins produits. */
+  readonly apercu = computed(() => {
+    const s = Math.round(this.maxEvents() * 11);
+    return s < 60 ? `environ ${s} s d'antenne` : `environ ${Math.round(s / 60)} min d'antenne`;
+  });
   readonly customText = signal('');
   readonly flash = signal<Flash | null>(null);
   readonly loading = signal(false);
@@ -204,9 +242,7 @@ export class FlashPanelComponent implements OnInit {
     this.flashService
       .generate({
         text: text || undefined,
-        // Aligné sur le contexte du chat : en deçà, le bulletin passe sous silence
-        // des événements que l'assistant, lui, cite bien.
-        maxEvents: 8,
+        maxEvents: this.maxEvents(),
         model: this.selectedModel() || undefined,
         mode: this.mode(),
       })
