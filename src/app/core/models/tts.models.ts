@@ -7,6 +7,23 @@ export interface TtsConfig {
   rate: string; // ex. "+0%", "+8%"
 }
 
+/** Moteur de synthèse, global (la voix, elle, est par langue). */
+export interface TtsEngine {
+  name: string;
+  azureRegion: string;
+  /** La clé n'est jamais renvoyée : le serveur dit seulement si elle est enregistrée. */
+  azureKeySet: boolean;
+  /** Moteurs que ce déploiement sait lancer. */
+  available: string[];
+}
+
+/** `azureKey` vide ⇒ on conserve celle déjà enregistrée. */
+export interface TtsEngineRequest {
+  name: string;
+  azureRegion: string;
+  azureKey: string;
+}
+
 export interface TtsVoice {
   id: string;
   label: string;

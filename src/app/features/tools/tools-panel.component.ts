@@ -8,7 +8,7 @@ import { ConcessionZone } from '../../core/models/network.models';
 import { LlmService } from '../../core/services/llm.service';
 import { LlmConfig, LlmProvider, LlmTestResult, LLM_DEFAULT_BASE_URL } from '../../core/models/llm.models';
 import { TtsService } from '../../core/services/tts.service';
-import { TtsConfig, TtsVoice } from '../../core/models/tts.models';
+import { TtsConfig, TtsEngine, TtsVoice } from '../../core/models/tts.models';
 import { AuthService } from '../../core/services/auth.service';
 import { OverlayService } from '../../core/services/overlay.service';
 import { DrapeauComponent } from '../../shared/drapeau.component';
@@ -386,6 +386,34 @@ interface LlmForm {
               à la génération. Le texte lu change de langue, pas l'interface.
             </p>
 
+            <!-- Le moteur gouverne OÙ la voix est synthétisée ; la voix elle-même reste
+                 par langue, juste en dessous. Seuls les moteurs réellement installés
+                 sont proposés : offrir un moteur absent de l'image donnerait un réglage
+                 qui fait échouer tous les flashs sans rien expliquer. -->
+            <label class="full">Moteur de synthèse
+              <select (change)="patchM('name', $any($event.target).value)">
+                @for (m of ef().available; track m) {
+                  <option [value]="m" [selected]="m === ef().name">{{ moteurLabel(m) }}</option>
+                }
+              </select>
+            </label>
+            @if (ef().name === 'azure') {
+              <label>Région Azure
+                <input type="text" placeholder="francecentral"
+                       [value]="ef().azureRegion"
+                       (input)="patchM('azureRegion', $any($event.target).value)" />
+              </label>
+              <label>Clé d'abonnement
+                <input type="password" autocomplete="off"
+                       [placeholder]="ef().azureKeySet ? '•••••••• enregistrée' : 'clé Azure Speech'"
+                       (input)="patchM('azureKey', $any($event.target).value)" />
+              </label>
+              <p class="hint full">
+                Laisser la clé vide conserve celle déjà enregistrée. Elle n'est jamais
+                renvoyée par l'API — comme le mot de passe de l'onglet DATEX.
+              </p>
+            }
+
             <label class="full">Voix (speaker)
               <!-- Même raison : les voix sont chargées en asynchrone. -->
               <select (change)="patchV('voice', $any($event.target).value)">
@@ -631,6 +659,14 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
 
   // --- Voix (TTS) ---
   readonly vf = signal<TtsConfig>({ voice: 'fr-FR-DeniseNeural', rate: '+0%' });
+
+  /**
+   * Moteur de synthèse, global. `available` reste vide tant que le serveur n'a pas
+   * répondu : la liste ne propose alors rien, ce qui vaut mieux qu'un choix inventé.
+   */
+  readonly ef = signal<TtsEngine>({ name: 'edge', azureRegion: '', azureKeySet: false, available: [] });
+  /** Clé saisie ici seulement ; vide à l'envoi = on garde celle enregistrée. */
+  private readonly cleAzure = signal('');
   readonly voices = signal<TtsVoice[]>([]);
   readonly ttsState = signal<TtsConfig | null>(null);
   readonly previewing = signal(false);
@@ -665,6 +701,7 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
       error: () => { /* onglet DATEX : silencieux au chargement */ },
     });
     this.tts.voices().subscribe({ next: (r) => this.voices.set(r.voices ?? []) });
+    this.tts.engine().subscribe({ next: (m) => this.ef.set(m) });
     this.tts.getConfig(this.langueCompte()).subscribe({ next: (c) => this.applyTts(c) });
   }
 
@@ -845,10 +882,41 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
   saveTts(): void {
     this.busy.set(true);
     this.message.set(null);
-    this.tts.saveConfig({ ...this.vf(), lang: this.langueCompte() }).subscribe({
-      next: (c) => { this.applyTts(c); this.succeed('Voix enregistrée.'); },
-      error: (e) => this.failHttp(e, 'Échec de l\'enregistrement de la voix.'),
+    // Moteur d'abord : la voix n'a de sens que synthétisée quelque part, et si le
+    // moteur échoue on n'a pas enregistré une voix qui ne sera jamais prononcée.
+    this.tts.saveEngine({
+      name: this.ef().name,
+      azureRegion: this.ef().azureRegion ?? '',
+      azureKey: this.cleAzure(),
+    }).subscribe({
+      next: (m) => {
+        this.ef.set(m);
+        this.cleAzure.set('');
+        this.tts.saveConfig({ ...this.vf(), lang: this.langueCompte() }).subscribe({
+          next: (c) => { this.applyTts(c); this.succeed('Moteur et voix enregistrés.'); },
+          error: (e) => this.failHttp(e, 'Moteur enregistré, mais échec sur la voix.'),
+        });
+      },
+      error: (e) => this.failHttp(e, 'Échec de l\'enregistrement du moteur.'),
     });
+  }
+
+  /** Champ du moteur ; la clé vit à part, elle n'est jamais relue depuis le serveur. */
+  patchM(key: 'name' | 'azureRegion' | 'azureKey', value: string): void {
+    if (key === 'azureKey') {
+      this.cleAzure.set(value);
+      return;
+    }
+    this.ef.update((v) => ({ ...v, [key]: value }));
+  }
+
+  moteurLabel(nom: string): string {
+    switch (nom) {
+      case 'azure': return 'Azure Speech — mêmes voix, avec abonnement';
+      case 'edge': return 'Edge TTS — gratuit, sans compte, refus aléatoires';
+      case 'piper': return 'Piper — local, hors ligne, voix plus simple';
+      default: return nom;
+    }
   }
 
   /**
