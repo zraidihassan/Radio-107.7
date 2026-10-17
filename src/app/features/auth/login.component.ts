@@ -28,6 +28,15 @@ import { AuthService } from '../../core/services/auth.service';
         <button type="submit" [disabled]="busy()">
           {{ busy() ? 'Connexion…' : 'Se connecter' }}
         </button>
+
+        <!-- Entrée par annuaire. Le parcours est mené par le serveur : on quitte
+             l'application, Entra authentifie, Spring écrit la MÊME session et nous
+             ramène ici. D'où une vraie navigation et non un appel XHR — une redirection
+             vers login.microsoftonline.com ne se suit pas depuis du code. -->
+        <div class="ou"><span>ou</span></div>
+        <button type="button" class="ms" (click)="connexionAnnuaire()">
+          Se connecter avec Microsoft
+        </button>
       </form>
     </div>
   `,
@@ -39,6 +48,12 @@ import { AuthService } from '../../core/services/auth.service';
     h1 { margin: 0; font-size: 22px; color: #e8eefc; }
     .sub { margin: 0 0 14px; color: #8fa3c7; font-size: 13px; }
     label { font-size: 12px; color: #8fa3c7; margin-top: 8px; }
+    .ou { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px;
+          color: #8fa3c7; }
+    .ou::before, .ou::after { content: ''; flex: 1; height: 1px; background: #23375e; }
+    .ou span { color: #8fa3c7; font-size: 12px; }
+    .ms { background: #ffffff; color: #1b1b1b; border: 1px solid #23375e; }
+    .ms:hover { filter: brightness(0.94); }
     input { padding: 9px 10px; border-radius: 7px; border: 1px solid #2b4370;
             background: #0d1932; color: #e8eefc; font-size: 14px; }
     input:focus { outline: 2px solid #4f86d6; outline-offset: 1px; }
@@ -66,6 +81,18 @@ export class LoginComponent {
   protected password = '';
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+
+  /**
+   * Départ vers l'annuaire.
+   *
+   * <p>Une navigation réelle, et non un appel XHR : la réponse est une redirection
+   * vers login.microsoftonline.com, qu'aucun code ne peut suivre à la place du
+   * navigateur. Au retour, Spring aura écrit la session et l'application repartira
+   * de /auth/me comme après une connexion par mot de passe.
+   */
+  protected connexionAnnuaire(): void {
+    window.location.href = '/oauth2/authorization/entra';
+  }
 
   protected async submit(): Promise<void> {
     if (!this.username || !this.password || this.busy()) {
