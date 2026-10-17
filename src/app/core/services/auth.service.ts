@@ -1,9 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ChatStateService } from './chat-state.service';
-import { FlashService } from './flash.service';
 
 /** Identité du compte connecté, telle que la renvoie l'API. */
 export interface Me {
@@ -27,7 +26,6 @@ export interface Me {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly chat = inject(ChatStateService);
-  private readonly flash = inject(FlashService);
   private readonly base = `${environment.apiBaseUrl}/auth`;
 
   private readonly _me = signal<Me | null>(null);
@@ -54,27 +52,21 @@ export class AuthService {
   async login(username: string, password: string): Promise<void> {
     const me = await firstValueFrom(
       this.http.post<Me>(`${this.base}/login`, { username, password }));
-    // Purge AVANT d'exposer la session : les écrans se montent dès que « me » est
-    // renseigné, et la file des flashs se recharge dans la foulée. L'ordre inverse
-    // laisserait la société suivante apercevoir les flashs de la précédente.
-    await this.wipePreviousSession();
+    // Conversation effacée AVANT d'exposer la session : les écrans se montent dès
+    // que « me » est renseigné.
+    this.wipePreviousSession();
     this._me.set(me);
   }
 
   /**
-   * Efface ce que la société précédente a produit : conversation du chatbot et
-   * flashs en attente d'antenne.
+   * Efface la conversation du chatbot laissée par le compte précédent.
    *
-   * <p>Un flash est rédigé pour le périmètre de celui qui l'a demandé : le laisser
-   * dans la file de la suivante lui montrerait les incidents d'un réseau concurrent,
-   * à l'endroit le plus visible de l'application.
-   *
-   * <p>L'échec de la purge ne bloque pas la connexion — mieux vaut une file non
-   * vidée qu'un compte incapable d'entrer.
+   * <p>La file des flashs n'est plus vidée ici : l'API la cloisonne par antenne,
+   * chaque compte ne voit que les flashs rédigés pour la sienne. La vider à la
+   * connexion supprimerait au contraire les flashs en attente du compte qui entre.
    */
-  private async wipePreviousSession(): Promise<void> {
+  private wipePreviousSession(): void {
     this.chat.reset();
-    await firstValueFrom(this.flash.discardPending().pipe(catchError(() => of(null))));
   }
 
   async logout(): Promise<void> {
