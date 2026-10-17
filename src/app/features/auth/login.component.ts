@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -33,10 +36,14 @@ import { AuthService } from '../../core/services/auth.service';
              l'application, Entra authentifie, Spring écrit la MÊME session et nous
              ramène ici. D'où une vraie navigation et non un appel XHR — une redirection
              vers login.microsoftonline.com ne se suit pas depuis du code. -->
-        <div class="ou"><span>ou</span></div>
-        <button type="button" class="ms" (click)="connexionAnnuaire()">
-          Se connecter avec Microsoft
-        </button>
+        <!-- Affiché seulement si ce déploiement a l'annuaire : ailleurs, le bouton
+             menait à une page 404. -->
+        @if (annuaire()) {
+          <div class="ou"><span>ou</span></div>
+          <button type="button" class="ms" (click)="connexionAnnuaire()">
+            Se connecter avec Microsoft
+          </button>
+        }
       </form>
     </div>
   `,
@@ -74,13 +81,49 @@ import { AuthService } from '../../core/services/auth.service';
     }
   `],
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
 
   protected username = '';
   protected password = '';
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  /** Vrai si ce déploiement propose l'entrée par annuaire (profil « entra »). */
+  protected readonly annuaire = signal(false);
+
+  /**
+   * Messages des refus renvoyés par le serveur au retour de l'annuaire
+   * (« /?auth=<code> »). Un code inconnu reçoit le message générique.
+   */
+  private static readonly REFUS: Record<string, string> = {
+    compte_inconnu: 'Ce compte Microsoft n\'est rattaché à aucun compte Woody. '
+      + 'Demandez à l\'exploitant de vous en attribuer un.',
+    compte_admin: 'Le compte administrateur se connecte par identifiant et mot de passe.',
+    compte_deja_lie: 'Ce compte Woody est déjà lié à une autre identité Microsoft.',
+    access_denied: 'Connexion Microsoft annulée.',
+  };
+
+  ngOnInit(): void {
+    this.lireRefusAnnuaire();
+    firstValueFrom(this.http.get<{ entra?: boolean }>(`${environment.apiBaseUrl}/auth/methods`))
+      .then((m) => this.annuaire.set(m?.entra === true))
+      .catch(() => this.annuaire.set(false));
+  }
+
+  /**
+   * Affiche le motif d'un refus de l'annuaire, puis le retire de l'adresse : sans
+   * cela, l'utilisateur revenait sur l'écran de connexion sans aucune explication,
+   * et un rechargement réafficherait un refus déjà lu.
+   */
+  private lireRefusAnnuaire(): void {
+    const code = new URLSearchParams(window.location.search).get('auth');
+    if (!code) {
+      return;
+    }
+    this.error.set(LoginComponent.REFUS[code] ?? 'Connexion Microsoft refusée.');
+    history.replaceState(null, '', window.location.pathname + window.location.hash);
+  }
 
   /**
    * Départ vers l'annuaire.
