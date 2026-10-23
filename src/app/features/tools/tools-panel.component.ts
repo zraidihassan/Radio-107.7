@@ -217,19 +217,29 @@ interface LlmForm {
               </label>
             }
             <label [class.full]="!auth.isAdmin()">Zone de diffusion
-              <select (change)="patchS('radioZone', $any($event.target).value)"
-                      [disabled]="!f().sca || !zones().length">
-                @if (!zones().length) {
-                  <option value="" selected>
-                    — {{ f().sca ? 'aucune zone définie pour ce réseau' : 'choisir une société d’abord' }} —
-                  </option>
-                } @else {
-                  <option value="" [selected]="!f().radioZone">— toutes les zones —</option>
-                  @for (z of zones(); track z) {
-                    <option [value]="z" [selected]="z === f().radioZone">{{ z }}</option>
+              <!-- Radio locale : sa zone EST son antenne, elle ne se choisit pas.
+                   En texte plutôt qu'en liste grisée — un champ verrouillé invite à
+                   chercher comment le déverrouiller, et l'API refuserait de toute
+                   façon (403). -->
+              @if (zoneFigee()) {
+                <span class="fige" title="Zone fixée à la création du compte">
+                  {{ f().radioZone || '— tout le réseau national —' }}
+                </span>
+              } @else {
+                <select (change)="patchS('radioZone', $any($event.target).value)"
+                        [disabled]="!f().sca || !zones().length">
+                  @if (!zones().length) {
+                    <option value="" selected>
+                      — {{ f().sca ? 'aucune zone définie pour ce réseau' : 'choisir une société d’abord' }} —
+                    </option>
+                  } @else {
+                    <option value="" [selected]="!f().radioZone">— toutes les zones —</option>
+                    @for (z of zones(); track z) {
+                      <option [value]="z" [selected]="z === f().radioZone">{{ z }}</option>
+                    }
                   }
-                }
-              </select>
+                </select>
+              }
             </label>
             <!-- Interrupteur du repli GLOBAL, sans effet sur une société : sa zone,
                  portée par son compte, s'applique dès qu'elle est choisie. Un réglage
@@ -512,6 +522,12 @@ interface LlmForm {
       .body { padding: 16px; overflow-y: auto; }
       .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
       label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--woody-muted); }
+      /* Même gabarit qu'un champ, sans en être un : la ligne ne doit pas sauter
+         selon que la zone est modifiable ou non. */
+      .fige {
+        padding: 7px 9px; border-radius: 8px; border: 1px dashed var(--woody-border);
+        color: var(--woody-text); font-size: 0.86rem;
+      }
       label.full { grid-column: 1 / -1; }
       label.sw { flex-direction: row; align-items: center; gap: 8px; align-self: end; color: var(--woody-text); }
       input, select { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--woody-border);
@@ -578,6 +594,15 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
   @Output() close = new EventEmitter<void>();
 
   protected readonly auth = inject(AuthService);
+
+  /**
+   * Zone non modifiable : compte client de périmètre DIT.
+   *
+   * <p>Chaque zone DIT est l'antenne d'une radio locale distincte, fixée à la
+   * création du compte. L'administrateur, lui, garde la main sur toutes.
+   */
+  protected readonly zoneFigee = computed(
+    () => !this.auth.isAdmin() && this.auth.me()?.perimeter === 'DIT');
   /** L'administrateur arrive sur le LLM ; une société sur la voix, son premier réglage. */
   readonly tab = signal<'llm' | 'datex' | 'voix'>(this.auth.isAdmin() ? 'llm' : 'voix');
 
