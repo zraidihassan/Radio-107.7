@@ -8,6 +8,7 @@ import { ToolsPanelComponent } from './features/tools/tools-panel.component';
 import { SyncStatusComponent } from './features/tools/sync-status.component';
 import { MappingEditorComponent } from './features/mapping/mapping-editor.component';
 import { ZoneEditorComponent } from './features/network/zone-editor.component';
+import { ActivityPanelComponent } from './features/admin/activity-panel.component';
 import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
 import { LoginComponent } from './features/auth/login.component';
@@ -18,7 +19,7 @@ import { LoginComponent } from './features/auth/login.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChatbotWidgetComponent, FlashPanelComponent, FlashQueueComponent,
     ToolsPanelComponent, SyncStatusComponent, MappingEditorComponent, ZoneEditorComponent,
-    LoginComponent, DrapeauComponent],
+    ActivityPanelComponent, LoginComponent, DrapeauComponent],
   template: `
     @if (!auth.checked()) {
       <p class="boot">Chargement…</p>
@@ -29,6 +30,8 @@ import { LoginComponent } from './features/auth/login.component';
          (403). Le masquage évite d'exposer des boutons inopérants, il ne constitue
          pas la protection. -->
     @if (auth.isAdmin()) {
+    <button type="button" class="corner-btn journal-btn" (click)="journalOpen.set(true)"
+            title="Journal d'activité — qui a fait quoi" aria-label="Journal d'activité">📋</button>
     <button type="button" class="corner-btn zones-btn" (click)="zonesOpen.set(true)"
             title="Concessions et zones radio" aria-label="Zones">🗺️</button>
     <button type="button" class="corner-btn mapping-btn" (click)="mappingOpen.set(true)"
@@ -81,6 +84,9 @@ import { LoginComponent } from './features/auth/login.component';
     @if (zonesOpen()) {
       <woody-zone-editor (close)="zonesOpen.set(false)" />
     }
+    @if (journalOpen()) {
+      <woody-activity-panel (close)="journalOpen.set(false)" />
+    }
     }
   `,
   styles: [
@@ -98,9 +104,10 @@ import { LoginComponent } from './features/auth/login.component';
       .tools-btn { right: 66px; }
       .mapping-btn { right: 116px; }
       .zones-btn { right: 166px; }
+      .journal-btn { right: 216px; }
       .logout-btn { right: 16px; background: #64748b; }
       /* À GAUCHE, et non dans la grappe de droite : celle-ci compte deux boutons
-         pour une société et quatre pour l'administrateur, si bien qu'aucune
+         pour une société et cinq pour l'administrateur, si bien qu'aucune
          position fixe à droite ne convient aux deux. */
       .langue-badge {
         left: 16px; right: auto; background: var(--woody-surface);
@@ -116,7 +123,7 @@ import { LoginComponent } from './features/auth/login.component';
       }
       .boot { text-align: center; margin-top: 40vh; color: var(--woody-muted); }
 
-      /* Téléphone : les quatre boutons d'angle sont resserrés pour tenir sous la
+      /* Téléphone : les boutons d'angle sont resserrés pour tenir sous la
          barre d'URL sans chevaucher le titre, et l'en-tête remonte. */
       @media (max-width: 640px) {
         .demo { margin: 84px auto 96px; padding: 0 16px; }
@@ -128,6 +135,7 @@ import { LoginComponent } from './features/auth/login.component';
         .tools-btn { right: 56px; }
         .mapping-btn { right: 100px; }
         .zones-btn { right: 144px; }
+        .journal-btn { right: 188px; }
       }
     `,
   ],
@@ -138,6 +146,7 @@ export class AppComponent {
   protected readonly toolsOpen = signal(false);
   protected readonly mappingOpen = signal(false);
   protected readonly zonesOpen = signal(false);
+  protected readonly journalOpen = signal(false);
   // Initialise le thème dès le démarrage.
   private readonly theme = inject(ThemeService);
 
