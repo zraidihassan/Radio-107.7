@@ -115,7 +115,7 @@ export class ChatStateService {
           this._isLoading.set(false);
         },
         error: () => {
-          this._error.set('Échec de la purge des événements.');
+          this._error.set('Opération non autorisée contacter votre administrateur');
           this._isLoading.set(false);
         },
       });
