@@ -42,8 +42,8 @@ Tout iPhone récent convient.
 ### 1. Récupérer le code
 
 ```bash
-git clone https://github.com/zraidihassan/autoroute-copilot.git
-cd autoroute-copilot/woody-ui
+git clone https://github.com/zraidihassan/Radio-107.7.git
+cd Radio-107.7/woody-ui
 git checkout feat/mobile-pwa-capacitor    # la branche n'est pas encore sur main
 npm ci
 ```
