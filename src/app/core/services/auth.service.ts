@@ -13,6 +13,20 @@ export interface Me {
   /** Langue du bulletin mémorisée sur le compte ; « fr » par défaut. */
   lang: string;
   admin: boolean;
+  /**
+   * Faux tant que le compte n'a pas choisi son réseau. Un compte créé en
+   * libre-service naît sans périmètre : l'application présente alors l'écran de
+   * choix avant tout autre écran.
+   */
+  perimeterChosen: boolean;
+}
+
+/** Modes de connexion réellement proposés par ce déploiement. */
+export interface AuthMethods {
+  password: boolean;
+  entra: boolean;
+  google: boolean;
+  facebook: boolean;
 }
 
 /**
@@ -33,6 +47,13 @@ export class AuthService {
   readonly me = this._me.asReadonly();
   readonly isAuthenticated = computed(() => this._me() !== null);
   readonly isAdmin = computed(() => this._me()?.admin === true);
+  /**
+   * Vrai quand un compte connecté n'a pas encore choisi son réseau. L'application
+   * affiche alors l'écran de choix, à la place de tout le reste : un compte sans
+   * périmètre ne verrait de toute façon aucun événement.
+   */
+  readonly perimeterAPreciser = computed(
+    () => this._me() !== null && !this._me()!.perimeterChosen);
   readonly checked = signal(false);
 
   /**
@@ -56,6 +77,37 @@ export class AuthService {
     // que « me » est renseigné.
     this.wipePreviousSession();
     this._me.set(me);
+  }
+
+  /**
+   * Inscription libre-service, ouverte depuis l'application mobile.
+   *
+   * <p>Le compte naît sans périmètre ; l'application enchaîne sur l'écran de choix,
+   * que {@link perimeterAPreciser} déclenche. Le serveur ouvre la session dans la
+   * foulée, d'où le même traitement que la connexion.
+   */
+  async register(username: string, password: string, email: string | null): Promise<void> {
+    const me = await firstValueFrom(
+      this.http.post<Me>(`${this.base}/register`, { username, password, email }));
+    this.wipePreviousSession();
+    this._me.set(me);
+  }
+
+  /** Modes de connexion proposés par ce déploiement (annuaire, Google, Facebook). */
+  async methods(): Promise<AuthMethods> {
+    return firstValueFrom(this.http.get<AuthMethods>(`${this.base}/methods`));
+  }
+
+  /**
+   * Choix du réseau, juste après la création du compte.
+   *
+   * <p>Le périmètre n'est plus modifiable une fois choisi par le client : c'est
+   * l'exploitant qui le corrige ensuite. On ne l'expose donc ici qu'au moment du
+   * parcours d'inscription.
+   */
+  async setPerimeter(perimeter: string): Promise<void> {
+    this._me.set(await firstValueFrom(
+      this.http.put<Me>(`${this.base}/me/perimeter`, { perimeter })));
   }
 
   /**

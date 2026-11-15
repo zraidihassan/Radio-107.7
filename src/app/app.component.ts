@@ -12,6 +12,7 @@ import { ActivityPanelComponent } from './features/admin/activity-panel.componen
 import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
 import { LoginComponent } from './features/auth/login.component';
+import { PerimetreComponent } from './features/auth/perimetre.component';
 
 @Component({
   selector: 'woody-root',
@@ -19,12 +20,17 @@ import { LoginComponent } from './features/auth/login.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChatbotWidgetComponent, FlashPanelComponent, FlashQueueComponent,
     ToolsPanelComponent, SyncStatusComponent, MappingEditorComponent, ZoneEditorComponent,
-    ActivityPanelComponent, LoginComponent, DrapeauComponent],
+    ActivityPanelComponent, LoginComponent, PerimetreComponent, DrapeauComponent],
   template: `
     @if (!auth.checked()) {
       <p class="boot">Chargement…</p>
     } @else if (!auth.isAuthenticated()) {
       <woody-login />
+    } @else if (auth.perimeterAPreciser()) {
+      <!-- Compte fraîchement créé : il choisit son réseau avant de voir quoi que
+           ce soit. L'écran remplace toute l'application, faute de quoi il
+           n'afficherait qu'un flux vide et passerait pour une panne. -->
+      <woody-perimetre />
     } @else {
     <!-- Les écrans réservés ne sont pas seulement masqués : l'API les refuse aussi
          (403). Le masquage évite d'exposer des boutons inopérants, il ne constitue
