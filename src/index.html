@@ -4,10 +4,27 @@
   <meta charset="utf-8">
   <title>Radio 107.7</title>
   <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- viewport-fit=cover : l'application occupe l'écran bord à bord sur iPhone ;
+       les marges système sont ensuite respectées via les variables safe-area. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="icon" type="image/x-icon" href="data:,">
+
+  <!-- Application web installable : mêmes fichiers servis par l'ingress, et
+       coquille native (Capacitor) qui charge cette même application. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#2e5496" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#161b22" media="(prefers-color-scheme: dark)">
+
+  <!-- iOS : installation sur l'écran d'accueil et démarrage plein écran.
+       Apple n'utilise pas le manifeste pour ces trois points. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Radio 107.7">
+  <link rel="apple-touch-icon" href="icons/icon-192x192.png">
 </head>
 <body>
   <woody-root></woody-root>
+  <noscript>Cette application nécessite JavaScript pour fonctionner.</noscript>
 </body>
 </html>

@@ -95,7 +95,7 @@ import { LoginComponent } from './features/auth/login.component';
       .demo h1 { font-size: 2.4rem; color: var(--woody-accent); margin-bottom: 8px; }
       .demo p { color: var(--woody-muted); line-height: 1.6; }
       .corner-btn {
-        position: fixed; top: 16px; z-index: 40;
+        position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); z-index: 40;
         width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer;
         background: var(--woody-accent); color: #fff; font-size: 1.1rem;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
@@ -129,7 +129,7 @@ import { LoginComponent } from './features/auth/login.component';
         .demo { margin: 84px auto 96px; padding: 0 16px; }
         .demo h1 { font-size: 1.8rem; }
         .demo p { font-size: 0.92rem; }
-        .corner-btn { top: 12px; width: 38px; height: 38px; font-size: 1rem; }
+        .corner-btn { top: calc(12px + env(safe-area-inset-top, 0px)); width: 38px; height: 38px; font-size: 1rem; }
         .logout-btn { right: 12px; }
         .langue-badge { left: 12px; }
         .tools-btn { right: 56px; }
