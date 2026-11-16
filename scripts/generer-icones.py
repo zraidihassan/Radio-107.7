@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Génère l'identité visuelle de l'application : icône iOS, icônes PWA et
-écrans de démarrage.
+"""Génère l'identité visuelle de l'application : icônes iOS, icônes PWA,
+icônes et écrans de démarrage Android.
 
 Ces images étaient jusqu'ici celles livrées par défaut par Angular et
 Capacitor — le logo du framework. Une application installée sur un téléphone
@@ -51,9 +51,12 @@ def ondes(dessin, cx, cy, echelle):
         dessin.arc(boite, start=-55, end=55, fill=BLANC, width=epaisseur)
 
 
-def icone(cote, marge_relative=0.0):
+def icone(cote, marge_relative=0.0, fond_transparent=False):
     """Icône carrée. marge_relative réserve la zone sûre des icônes maskable."""
-    img = fond(cote)
+    if fond_transparent:
+        img = Image.new("RGBA", (cote, cote), (0, 0, 0, 0))
+    else:
+        img = fond(cote).convert("RGBA")
     dessin = ImageDraw.Draw(img)
     marge = cote * marge_relative
     utile = cote - 2 * marge
@@ -89,6 +92,93 @@ def ecran_demarrage(cote):
     return img
 
 
+def logo_centre(cote, occupation=0.62):
+    """Le dessin seul (point, ondes, « 107.7 »), centré et transparent.
+
+    `icone()` place le dessin légèrement au-dessus du centre, ce qui convient à
+    un carré mais pas aux masques d'Android : un premier plan adaptatif est
+    rogné par un cercle dont le diamètre vaut 72/108 du canevas, et un dessin
+    décalé vers le haut y perdrait ses ondes. On recadre donc sur la boîte du
+    dessin, puis on le repose au centre, à l'échelle demandée.
+    """
+    dessin = icone(cote, fond_transparent=True)
+    dessin = dessin.crop(dessin.getbbox())
+    cible = cote * occupation
+    echelle = cible / max(dessin.width, dessin.height)
+    dessin = dessin.resize(
+        (max(1, round(dessin.width * echelle)), max(1, round(dessin.height * echelle))),
+        Image.LANCZOS,
+    )
+    canevas = Image.new("RGBA", (cote, cote), (0, 0, 0, 0))
+    canevas.paste(dessin, ((cote - dessin.width) // 2, (cote - dessin.height) // 2), dessin)
+    return canevas
+
+
+def icone_ronde(cote):
+    """Icône ronde : le masque circulaire est appliqué ici, pas par le système."""
+    carre = fond(cote).convert("RGBA")
+    logo = logo_centre(cote, occupation=0.60)
+    carre.paste(logo, (0, 0), logo)
+    masque = Image.new("L", (cote, cote), 0)
+    ImageDraw.Draw(masque).ellipse([0, 0, cote - 1, cote - 1], fill=255)
+    ronde = Image.new("RGBA", (cote, cote), (0, 0, 0, 0))
+    ronde.paste(carre, (0, 0), masque)
+    return ronde
+
+
+def android_icones():
+    """Icônes de l'écran d'accueil Android.
+
+    Android 8 et suivants composent l'icône à partir d'un fond et d'un premier
+    plan séparés, puis appliquent leur propre masque (rond, carré arrondi,
+    goutte...). Le premier plan doit donc être transparent et dégagé sur les
+    bords, sans quoi le masque rogne le dessin.
+    """
+    res = RACINE / "android/app/src/main/res"
+    if not res.is_dir():
+        return
+
+    densites = {
+        "mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192,
+    }
+    for densite, cote in densites.items():
+        dossier = res / f"mipmap-{densite}"
+        if not dossier.is_dir():
+            continue
+        # Icône complète : secours pour les appareils antérieurs à Android 8.
+        icone(cote, marge_relative=0.10).save(dossier / "ic_launcher.png")
+        icone_ronde(cote).save(dossier / "ic_launcher_round.png")
+        # Premier plan adaptatif : 108/48 de la taille de l'icône. Android n'en
+        # montre que le disque de 72/108 (zone sûre : 66/108) ; 0,48 est la plus
+        # grande échelle qui y tienne, le dessin s'étalant en largeur avec les
+        # ondes. Au-delà, le masque rogne les arcs.
+        cote_fg = round(cote * 108 / 48)
+        logo_centre(cote_fg, occupation=0.48).save(
+            dossier / "ic_launcher_foreground.png")
+
+    # Fond adaptatif : Android lit cette couleur sous le premier plan.
+    valeurs = res / "values" / "ic_launcher_background.xml"
+    if valeurs.is_dir():
+        valeurs.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            "<resources>\n"
+            '    <color name="ic_launcher_background">#2E5496</color>\n'
+            "</resources>\n"
+        )
+
+    # Écrans de démarrage : le fond, l'icône centrée.
+    for dossier in res.glob("drawable*"):
+        splash = dossier / "splash.png"
+        if not splash.is_file():
+            continue
+        largeur, hauteur = Image.open(splash).size
+        ecran = fond(max(largeur, hauteur)).crop((0, 0, largeur, hauteur))
+        cote = round(min(largeur, hauteur) * 0.30)
+        logo = icone(cote)
+        ecran.paste(logo, ((largeur - cote) // 2, (hauteur - cote) // 2))
+        ecran.save(splash)
+
+
 def main():
     # Icône iOS : 1024×1024, sans transparence ni coins arrondis (Apple les pose).
     appicon = RACINE / "ios/App/App/Assets.xcassets/AppIcon.appiconset"
@@ -110,6 +200,9 @@ def main():
         # « maskable » : le dessin tient dans la zone sûre, donc rien d'important
         # n'est rogné si le système applique un masque.
         icone(taille, marge_relative=0.10).save(public / f"icon-{taille}x{taille}.png")
+
+    # Icônes et écrans de démarrage Android.
+    android_icones()
 
     print("icônes et écrans de démarrage régénérés")
 

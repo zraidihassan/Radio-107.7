@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Radio 107.7</string>
+    <string name="title_activity_main">Radio 107.7</string>
+    <string name="package_name">net.woody.radio1077</string>
+    <string name="custom_url_scheme">net.woody.radio1077</string>
+</resources>
