@@ -4,3 +4,7 @@ dist/
 *.log
 .DS_Store
 nohup.out
+
+# Le wrapper Gradle est un binaire indispensable au build : il doit être
+# versionné (le .gitignore racine du projet complet excluait *.jar).
+!android/gradle/wrapper/gradle-wrapper.jar
