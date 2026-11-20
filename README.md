@@ -18,16 +18,39 @@ capacitor.config.ts     configuration des deux plateformes
 angular.json            configuration du build
 ```
 
+## Prérequis
+
+| | Version |
+|---|---|
+| Node.js | 20.11.1 ou plus, ou 22 et plus |
+| JDK | 21 (pour Android) |
+| SDK Android | plateforme 35, build-tools 35.0.0 |
+| macOS + Xcode + CocoaPods | pour iOS uniquement |
+
 ## Démarrage rapide
 
 ```bash
-npm install
+npm ci
 npm start          # http://localhost:4200
 ```
 
-## Construire l'application Android (APK)
+## Quel système et quel outil
 
-Prérequis : **JDK 21** et le **SDK Android** (plateforme 35, build-tools 35).
+| | Android | iOS |
+|---|---|---|
+| Système | Windows, macOS ou Linux | **macOS obligatoire** |
+| IDE | Android Studio (ou VS Code) | Xcode |
+| Compilation hors macOS | possible | **impossible** |
+
+Android se compile partout où le JDK 21 et le SDK Android sont installés.
+**Android Studio** est le plus simple : il installe le SDK et fournit l'émulateur.
+**VS Code** suffit si tu préfères la ligne de commande.
+
+iOS exige macOS, Xcode et CocoaPods — Apple interdit la compilation iOS
+ailleurs. Sans Mac : machine macOS louée, ou intégration continue
+(GitHub Actions, Codemagic, Bitrise).
+
+## Construire l'application Android (APK)
 
 ```bash
 export JAVA_HOME=/chemin/vers/jdk-21
@@ -42,6 +65,8 @@ Le fichier produit se trouve dans :
 ```
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
+
+L'APK s'installe sur **Android 6.0 (API 23)** et plus récent.
 
 ### Deux façons d'empaqueter
 
