@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, EventEmitter, OnDestroy, OnInit, Output, computed, inject, signal, viewChild } from '@angular/core';
+import { IconeComponent } from '../../shared/icone.component';
 import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { SyncService } from '../../core/services/sync.service';
@@ -60,13 +61,13 @@ interface LlmForm {
   selector: 'woody-tools-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, DrapeauComponent],
+  imports: [IconeComponent, DatePipe, DrapeauComponent],
   template: `
     <div class="backdrop" (click)="close.emit()"></div>
     <div class="modal" role="dialog" aria-label="Configuration">
       <header class="head">
-        <span class="title">🛠️ Configuration</span>
-        <button type="button" class="icon" (click)="close.emit()" aria-label="Fermer">✕</button>
+        <span class="title"><woody-icone name="tools" [size]="18" /> Configuration</span>
+        <button type="button" class="icon" (click)="close.emit()" aria-label="Fermer"><woody-icone name="close" [size]="16" /></button>
       </header>
 
       <nav class="tabs">
@@ -99,7 +100,7 @@ interface LlmForm {
                 <input list="llm-models" [value]="lf().model" (input)="patchL('model', $any($event.target).value)"
                        [placeholder]="modelPlaceholder()" />
                 <button type="button" class="ghost sm" (click)="loadModels()" [disabled]="modelsLoading()"
-                        title="Charger les modèles disponibles">{{ modelsLoading() ? '…' : '🔄' }}</button>
+                        title="Charger les modèles disponibles">@if (modelsLoading()) { … } @else { <woody-icone name="refresh" [size]="15" /> }</button>
               </span>
               <datalist id="llm-models">
                 @for (m of models(); track m) { <option [value]="m"></option> }
@@ -447,7 +448,7 @@ interface LlmForm {
             </label>
             <label class="sw">
               <button type="button" class="ghost" (click)="playPreview()" [disabled]="previewing()">
-                {{ previewing() ? '⏳ génération…' : '▶ Écouter un extrait' }}
+                @if (previewing()) { <woody-icone name="hourglass" [size]="15" /> génération… } @else { <woody-icone name="play" [size]="15" /> Écouter un extrait }
               </button>
             </label>
           </div>
@@ -492,7 +493,7 @@ interface LlmForm {
           <button type="button" class="ghost" (click)="testLlm()" [disabled]="busy()">Tester</button>
           <button type="button" (click)="saveLlm()" [disabled]="busy()">{{ busy() ? '…' : 'Enregistrer' }}</button>
         } @else if (tab() === 'voix') {
-          <button type="button" class="ghost" (click)="playPreview()" [disabled]="previewing()">▶ Écouter</button>
+          <button type="button" class="ghost" (click)="playPreview()" [disabled]="previewing()"><woody-icone name="play" [size]="15" /> Écouter</button>
           <button type="button" (click)="saveTts()" [disabled]="busy()">{{ busy() ? '…' : 'Enregistrer' }}</button>
         } @else {
           <button type="button" class="ghost" (click)="test()" [disabled]="busy()">Tester</button>

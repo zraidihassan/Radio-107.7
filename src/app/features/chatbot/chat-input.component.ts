@@ -9,6 +9,7 @@ import {
   computed,
   signal,
 } from '@angular/core';
+import { IconeComponent } from '../../shared/icone.component';
 
 interface Command {
   cmd: string;
@@ -19,6 +20,7 @@ interface Command {
   selector: 'woody-chat-input',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IconeComponent],
   template: `
     <form class="input" [class.compact]="compact" (submit)="submit($event)">
       @if (matches().length) {
@@ -39,7 +41,7 @@ interface Command {
         (input)="onInput(ta)"
         (keydown.enter)="onEnter($event)"
       ></textarea>
-      <button type="submit" [disabled]="disabled" aria-label="Envoyer">➤</button>
+      <button type="submit" [disabled]="disabled" aria-label="Envoyer"><woody-icone name="send" [size]="18" /></button>
     </form>
   `,
   styles: [

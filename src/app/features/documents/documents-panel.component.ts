@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, OnDestroy, OnInit, Output, inject, signal } from '@angular/core';
+import { IconeComponent } from '../../shared/icone.component';
 import { RagService } from '../../core/services/rag.service';
 import { RagDocument } from '../../core/models/rag.models';
 
@@ -10,12 +11,13 @@ import { RagDocument } from '../../core/models/rag.models';
 @Component({
   selector: 'woody-documents-panel',
   standalone: true,
+  imports: [IconeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="overlay">
       <header class="head">
-        <span class="title">📚 Base documentaire</span>
-        <button type="button" class="icon" (click)="close.emit()" aria-label="Fermer">✕</button>
+        <span class="title"><woody-icone name="books" [size]="18" /> Base documentaire</span>
+        <button type="button" class="icon" (click)="close.emit()" aria-label="Fermer"><woody-icone name="close" [size]="16" /></button>
       </header>
 
       <div class="body">
@@ -25,7 +27,7 @@ import { RagDocument } from '../../core/models/rag.models';
                  (change)="onPick($event)"
                  accept=".pdf,.txt,.md,.html,.htm,.docx" />
           @if (uploading()) {
-            <span>⏳ Indexation en cours…</span>
+            <span><woody-icone name="hourglass" [size]="16" /> Indexation en cours…</span>
           } @else {
             <span><strong>Glissez vos documents ici</strong><br/>ou cliquez pour parcourir</span>
             <small>PDF, TXT, MD, HTML, DOCX</small>
@@ -38,7 +40,7 @@ import { RagDocument } from '../../core/models/rag.models';
 
         <div class="list-head">
           <span>Documents indexés</span>
-          <button type="button" class="icon" (click)="refresh()" aria-label="Rafraîchir" title="Rafraîchir">↻</button>
+          <button type="button" class="icon" (click)="refresh()" aria-label="Rafraîchir" title="Rafraîchir"><woody-icone name="refresh" [size]="16" /></button>
         </div>
 
         @if (loading()) {
@@ -58,7 +60,7 @@ import { RagDocument } from '../../core/models/rag.models';
                   </span>
                 </div>
                 <button type="button" class="icon" (click)="remove(d)" aria-label="Supprimer"
-                        title="Supprimer">🗑️</button>
+                        title="Supprimer"><woody-icone name="trash" [size]="16" /></button>
               </li>
             }
           </ul>

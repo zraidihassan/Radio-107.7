@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ChatbotWidgetComponent } from './features/chatbot/chatbot-widget.component';
 import { DrapeauComponent } from './shared/drapeau.component';
+import { IconeComponent } from './shared/icone.component';
 import { LanguesService } from './core/services/langues.service';
 import { FlashPanelComponent } from './features/flash/flash-panel.component';
 import { FlashQueueComponent } from './features/flash/flash-queue.component';
@@ -20,7 +21,8 @@ import { PerimetreComponent } from './features/auth/perimetre.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChatbotWidgetComponent, FlashPanelComponent, FlashQueueComponent,
     ToolsPanelComponent, SyncStatusComponent, MappingEditorComponent, ZoneEditorComponent,
-    ActivityPanelComponent, LoginComponent, PerimetreComponent, DrapeauComponent],
+    ActivityPanelComponent, LoginComponent, PerimetreComponent, DrapeauComponent,
+    IconeComponent],
   template: `
     @if (!auth.checked()) {
       <p class="boot">Chargement…</p>
@@ -37,18 +39,18 @@ import { PerimetreComponent } from './features/auth/perimetre.component';
          pas la protection. -->
     @if (auth.isAdmin()) {
     <button type="button" class="corner-btn journal-btn" (click)="journalOpen.set(true)"
-            title="Journal d'activité — qui a fait quoi" aria-label="Journal d'activité">📋</button>
+            title="Journal d'activité — qui a fait quoi" aria-label="Journal d'activité"><woody-icone name="clipboard-list" [size]="20" /></button>
     <button type="button" class="corner-btn zones-btn" (click)="zonesOpen.set(true)"
-            title="Concessions et zones radio" aria-label="Zones">🗺️</button>
+            title="Concessions et zones radio" aria-label="Zones"><woody-icone name="map" [size]="20" /></button>
     <button type="button" class="corner-btn mapping-btn" (click)="mappingOpen.set(true)"
-            title="Mapping des sources d'ingestion" aria-label="Mapping">🔀</button>
+            title="Mapping des sources d'ingestion" aria-label="Mapping"><woody-icone name="shuffle" [size]="20" /></button>
     }
 
     <!-- Réglages ouverts à toutes les sociétés : voix des flashs et source DATEX.
          L'onglet LLM, lui, reste réservé à l'administrateur — c'est le seul qui
          expose une clé d'API. -->
     <button type="button" class="corner-btn tools-btn" (click)="toolsOpen.set(true)"
-            title="Réglages — voix des flashs et source DATEX" aria-label="Réglages">🛠️</button>
+            title="Réglages — voix des flashs et source DATEX" aria-label="Réglages"><woody-icone name="tools" [size]="20" /></button>
 
     <!-- Bascule de langue. Le drapeau est la surface visible ; la liste native est
          posée dessus, transparente et à la même taille. On garde ainsi le sélecteur
@@ -70,7 +72,7 @@ import { PerimetreComponent } from './features/auth/perimetre.component';
 
     <button type="button" class="corner-btn logout-btn" (click)="auth.logout()"
             [title]="'Connecté : ' + (auth.me()?.username ?? '') + ' — ' + (auth.me()?.perimeter ?? '')"
-            aria-label="Se déconnecter">⏻</button>
+            aria-label="Se déconnecter"><woody-icone name="power" [size]="20" /></button>
 
     <main class="demo">
       <h1>Radio 107.7</h1>
@@ -103,7 +105,8 @@ import { PerimetreComponent } from './features/auth/perimetre.component';
       .corner-btn {
         position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); z-index: 40;
         width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer;
-        background: var(--woody-accent); color: #fff; font-size: 1.1rem;
+        background: var(--woody-accent); color: #fff;
+        display: inline-flex; align-items: center; justify-content: center;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
       }
       .corner-btn:hover { filter: brightness(1.08); }
@@ -135,7 +138,7 @@ import { PerimetreComponent } from './features/auth/perimetre.component';
         .demo { margin: 84px auto 96px; padding: 0 16px; }
         .demo h1 { font-size: 1.8rem; }
         .demo p { font-size: 0.92rem; }
-        .corner-btn { top: calc(12px + env(safe-area-inset-top, 0px)); width: 38px; height: 38px; font-size: 1rem; }
+        .corner-btn { top: calc(12px + env(safe-area-inset-top, 0px)); width: 38px; height: 38px; }
         .logout-btn { right: 12px; }
         .langue-badge { left: 12px; }
         .tools-btn { right: 56px; }

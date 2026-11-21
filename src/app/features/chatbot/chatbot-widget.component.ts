@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
 import { OverlayService } from '../../core/services/overlay.service';
 import { ChatWindowComponent } from './chat-window.component';
+import { IconeComponent } from '../../shared/icone.component';
 
 /**
  * Bascule en feuille mobile : écran étroit, ou écran bas (téléphone en paysage,
@@ -13,7 +14,7 @@ const MOBILE_QUERY = '(max-width: 640px), (max-height: 480px)';
   selector: 'woody-chatbot-widget',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChatWindowComponent],
+  imports: [ChatWindowComponent, IconeComponent],
   template: `
     @if (open()) {
       <!-- Sur mobile, aucun décalage inline : la feuille est positionnée par la
@@ -28,7 +29,7 @@ const MOBILE_QUERY = '(max-width: 640px), (max-height: 480px)';
       <!-- Pas de bulle par-dessus une modale : elle en recouvrirait le pied,
            donc « Enregistrer », sur un écran étroit. -->
       <button type="button" class="fab" (click)="open.set(true)" aria-label="Ouvrir l'assistant Radio 107.7">
-        💬
+          <woody-icone name="chatbot" [size]="26" />
       </button>
     }
   `,
@@ -37,7 +38,8 @@ const MOBILE_QUERY = '(max-width: 640px), (max-height: 480px)';
       .fab {
         position: fixed; right: 24px; bottom: 24px; z-index: 1000;
         width: 56px; height: 56px; border-radius: 50%; border: none;
-        background: var(--woody-accent); color: #fff; font-size: 1.5rem;
+        background: var(--woody-accent); color: #fff;
+        display: inline-flex; align-items: center; justify-content: center;
         cursor: pointer; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
         transition: transform 0.15s;
       }
