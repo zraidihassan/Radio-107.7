@@ -109,7 +109,7 @@ export class ChatStateService {
         next: (r) => {
           this.append({
             role: 'assistant',
-            content: `🗑️ ${r.purged} événement(s) en cours vidé(s). La base est désormais vide.`,
+            content: `${r.purged} événement(s) en cours vidé(s). La base est désormais vide.`,
             timestamp: Date.now(),
           });
           this._isLoading.set(false);
@@ -125,7 +125,7 @@ export class ChatStateService {
         next: (r) => {
           this.append({
             role: 'assistant',
-            content: `🗑️ ${r.purged} document(s) RAG purgé(s). La base documentaire est désormais vide.`,
+            content: `${r.purged} document(s) RAG purgé(s). La base documentaire est désormais vide.`,
             timestamp: Date.now(),
           });
           this._isLoading.set(false);
@@ -166,7 +166,7 @@ export class ChatStateService {
     this._isLoading.set(true);
     this.append({
       role: 'assistant',
-      content: `📄 Génération du rapport détaillé de l’événement ${id}…`,
+      content: `Génération du rapport détaillé de l’événement ${id}…`,
       timestamp: Date.now(),
     });
     this.reportService.eventReport(id).subscribe({
@@ -174,7 +174,7 @@ export class ChatStateService {
         this.reportService.download(blob, `rapport-event-${id}.pdf`);
         this.append({
           role: 'assistant',
-          content: `✅ Rapport de l’événement ${id} généré et téléchargé.`,
+          content: `Rapport de l’événement ${id} généré et téléchargé.`,
           timestamp: Date.now(),
         });
         this._isLoading.set(false);
@@ -221,7 +221,7 @@ export class ChatStateService {
     this._isLoading.set(true);
     this.append({
       role: 'assistant',
-      content: `📄 Génération du rapport PDF (${scope})…`,
+      content: `Génération du rapport PDF (${scope})…`,
       timestamp: Date.now(),
     });
     const name = `rapport-trafic${type ? '-' + type : ''}${road ? '-' + road : ''}.pdf`;
@@ -230,7 +230,7 @@ export class ChatStateService {
         this.reportService.download(blob, name);
         this.append({
           role: 'assistant',
-          content: `✅ Rapport « ${scope} » généré et téléchargé.`,
+          content: `Rapport « ${scope} » généré et téléchargé.`,
           timestamp: Date.now(),
         });
         this._isLoading.set(false);

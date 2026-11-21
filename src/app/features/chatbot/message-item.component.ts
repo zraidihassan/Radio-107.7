@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { EventIconComponent } from '../../shared/event-icon.component';
+import { IconeComponent } from '../../shared/icone.component';
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { ChatMessage } from '../../core/models/chat.models';
 
@@ -7,7 +8,7 @@ import { ChatMessage } from '../../core/models/chat.models';
   selector: 'woody-message-item',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, EventIconComponent],
+  imports: [DatePipe, EventIconComponent, IconeComponent],
   template: `
     <div class="row" [class.user]="message.role === 'user'">
       <div class="bubble">
@@ -27,8 +28,8 @@ import { ChatMessage } from '../../core/models/chat.models';
         <div class="actions">
           <time>{{ message.timestamp | date: 'shortTime' }}</time>
           @if (message.role === 'assistant') {
-            <button type="button" (click)="feedback = 'up'" [class.on]="feedback === 'up'" aria-label="Utile">👍</button>
-            <button type="button" (click)="feedback = 'down'" [class.on]="feedback === 'down'" aria-label="Pas utile">👎</button>
+            <button type="button" (click)="feedback = 'up'" [class.on]="feedback === 'up'" aria-label="Utile"><woody-icone name="thumb-up" [size]="14" /></button>
+            <button type="button" (click)="feedback = 'down'" [class.on]="feedback === 'down'" aria-label="Pas utile"><woody-icone name="thumb-down" [size]="14" /></button>
           }
         </div>
       </div>

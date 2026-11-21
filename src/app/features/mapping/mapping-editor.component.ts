@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
+import { IconeComponent } from '../../shared/icone.component';
 import { MappingService } from '../../core/services/mapping.service';
 import { FieldRule, MappingPreview, MappingProfile } from '../../core/models/mapping.models';
 import { OverlayService } from '../../core/services/overlay.service';
@@ -27,13 +28,14 @@ const SAMPLE_DEFAULT = `{
 @Component({
   selector: 'woody-mapping-editor',
   standalone: true,
+  imports: [IconeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="backdrop" (click)="close.emit()"></div>
     <section class="panel" role="dialog" aria-label="Éditeur de mapping">
       <header>
         <h3>Éditeur de mapping</h3>
-        <button type="button" class="x" (click)="close.emit()" aria-label="Fermer">✕</button>
+        <button type="button" class="x" (click)="close.emit()" aria-label="Fermer"><woody-icone name="close" [size]="16" /></button>
       </header>
 
       <div class="row">
@@ -92,7 +94,7 @@ const SAMPLE_DEFAULT = `{
                        (input)="patch($index, { valueMapText: $any($event.target).value })" />
                 <input class="def" [value]="r.defaultValue" placeholder="défaut"
                        (input)="patch($index, { defaultValue: $any($event.target).value })" />
-                <button type="button" class="del" (click)="removeRule($index)" aria-label="Supprimer">✕</button>
+                <button type="button" class="del" (click)="removeRule($index)" aria-label="Supprimer"><woody-icone name="close" [size]="14" /></button>
               </div>
             }
             @if (!rules().length) { <p class="muted">Aucune règle. Cliquez un champ source détecté ou « + règle ».</p> }

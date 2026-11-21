@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
+import { IconeComponent } from '../../shared/icone.component';
 import { NetworkService } from '../../core/services/network.service';
 import { ConcessionSegment, emptySegment } from '../../core/models/network.models';
 import { OverlayService } from '../../core/services/overlay.service';
@@ -24,13 +25,14 @@ const NO_ZONE = '__aucune__';
 @Component({
   selector: 'woody-zone-editor',
   standalone: true,
+  imports: [IconeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="backdrop" (click)="close.emit()"></div>
     <section class="panel" role="dialog" aria-label="Référentiel des concessions">
       <header>
         <h3>Concessions &amp; zones radio</h3>
-        <button type="button" class="x" (click)="close.emit()" aria-label="Fermer">✕</button>
+        <button type="button" class="x" (click)="close.emit()" aria-label="Fermer"><woody-icone name="close" [size]="16" /></button>
       </header>
 
       <div class="row">
@@ -76,8 +78,8 @@ const NO_ZONE = '__aucune__';
                    (input)="patch(s, { radioZone: $any($event.target).value || null })" />
             <span class="ops">
               <button type="button" class="save sm" (click)="saveRow(s)"
-                      [disabled]="loading()" aria-label="Enregistrer">💾</button>
-              <button type="button" class="del" (click)="removeRow(s)" aria-label="Supprimer">✕</button>
+                      [disabled]="loading()" aria-label="Enregistrer"><woody-icone name="save" [size]="16" /></button>
+              <button type="button" class="del" (click)="removeRow(s)" aria-label="Supprimer"><woody-icone name="close" [size]="14" /></button>
             </span>
           </div>
         }

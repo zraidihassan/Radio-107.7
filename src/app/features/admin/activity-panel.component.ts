@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
+import { IconeComponent } from '../../shared/icone.component';
 import { DatePipe } from '@angular/common';
 import { ActivityService } from '../../core/services/activity.service';
 import { UserActivity, libelle } from '../../core/models/activity.models';
@@ -20,13 +21,13 @@ import { OverlayService } from '../../core/services/overlay.service';
   selector: 'woody-activity-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe],
+  imports: [IconeComponent, DatePipe],
   template: `
     <div class="backdrop" (click)="close.emit()"></div>
     <section class="panel" role="dialog" aria-label="Journal d'activité">
       <header>
         <h3>Journal d’activité</h3>
-        <button type="button" class="x" (click)="close.emit()" aria-label="Fermer">✕</button>
+        <button type="button" class="x" (click)="close.emit()" aria-label="Fermer"><woody-icone name="close" [size]="16" /></button>
       </header>
 
       <div class="row">
@@ -47,7 +48,7 @@ import { OverlayService } from '../../core/services/overlay.service';
         </label>
         <span class="count">{{ lignes().length }} action(s)</span>
         <button type="button" class="ghost sm" (click)="recharger()" [disabled]="chargement()">
-          {{ chargement() ? 'Chargement…' : '↻ Recharger' }}
+          @if (chargement()) { Chargement… } @else { <woody-icone name="refresh" [size]="15" /> Recharger }
         </button>
       </div>
 

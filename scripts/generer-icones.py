@@ -183,7 +183,9 @@ def main():
     # Icône iOS : 1024×1024, sans transparence ni coins arrondis (Apple les pose).
     appicon = RACINE / "ios/App/App/Assets.xcassets/AppIcon.appiconset"
     if appicon.is_dir():
-        icone(1024).save(appicon / "AppIcon-512@2x.png")
+        # iOS refuse une icône d'application pourvue d'un canal alpha :
+        # App Store Connect la rejette, et le simulateur l'ignore.
+        icone(1024).convert("RGB").save(appicon / "AppIcon-512@2x.png")
 
     # Écrans de démarrage iOS.
     splash = RACINE / "ios/App/App/Assets.xcassets/Splash.imageset"

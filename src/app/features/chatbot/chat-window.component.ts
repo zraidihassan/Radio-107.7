@@ -6,12 +6,14 @@ import { ChatInputComponent } from './chat-input.component';
 import { MessageListComponent } from './message-list.component';
 import { SuggestionChipsComponent } from './suggestion-chips.component';
 import { DocumentsPanelComponent } from '../documents/documents-panel.component';
+import { IconeComponent } from '../../shared/icone.component';
 
 @Component({
   selector: 'woody-chat-window',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MessageListComponent, ChatInputComponent, SuggestionChipsComponent, DocumentsPanelComponent],
+  imports: [MessageListComponent, ChatInputComponent, SuggestionChipsComponent, DocumentsPanelComponent,
+    IconeComponent],
   template: `
     <div class="window">
       <header class="head" [class.compact]="compact" (pointerdown)="dragStart.emit($event)">
@@ -25,17 +27,19 @@ import { DocumentsPanelComponent } from '../documents/documents-panel.component'
           <button type="button" class="toggle" [class.on]="state.useRag()" (click)="state.toggleRag()"
                   title="Utiliser la base documentaire (RAG)">RAG</button>
           <button type="button" (click)="docsOpen.set(true)"
-                  title="Gérer la base documentaire" aria-label="Base documentaire">📚</button>
+                  title="Gérer la base documentaire" aria-label="Base documentaire"><woody-icone name="books" [size]="16" /></button>
           <button type="button" (click)="downloadReport()" [disabled]="reportLoading()"
                   title="Télécharger le rapport trafic PDF" aria-label="Rapport PDF">
-            {{ reportLoading() ? '⏳' : '📄' }}
+            @if (reportLoading()) { <woody-icone name="hourglass" [size]="16" /> }
+                  @else { <woody-icone name="file-text" [size]="16" /> }
           </button>
           <button type="button" (click)="theme.toggle()" aria-label="Thème">
-            {{ theme.theme() === 'dark' ? '☀️' : '🌙' }}
+            @if (theme.theme() === 'dark') { <woody-icone name="sun" [size]="16" /> }
+                  @else { <woody-icone name="moon" [size]="16" /> }
           </button>
-          <button type="button" (click)="state.clear()" aria-label="Effacer">🗑️</button>
+          <button type="button" (click)="state.clear()" aria-label="Effacer"><woody-icone name="trash" [size]="16" /></button>
         </div>
-        <button type="button" class="close-btn" (click)="close.emit()" aria-label="Fermer">✕</button>
+        <button type="button" class="close-btn" (click)="close.emit()" aria-label="Fermer"><woody-icone name="close" [size]="16" /></button>
       </header>
 
       <woody-message-list [messages]="state.messages()" [loading]="state.isLoading()" />
