@@ -43,8 +43,7 @@ Tout iPhone récent convient.
 
 ```bash
 git clone https://github.com/zraidihassan/Radio-107.7.git
-cd Radio-107.7/woody-ui
-git checkout feat/mobile-pwa-capacitor    # la branche n'est pas encore sur main
+cd Radio-107.7
 npm ci
 ```
 
@@ -127,7 +126,7 @@ L'interface reste embarquée, donc disponible hors ligne. Il faut :
    n'accepte aujourd'hui que `http://localhost:4200` :
 
 ```yaml
-# woody-boot/src/main/resources/application.yml
+# application.yml du backend (dépôt autoroute-copilot)
 woody:
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:4200}
@@ -189,5 +188,6 @@ l'écran d'accueil d'un téléphone.
 
 ## Voir aussi
 
-- [`docs/mobile.md`](../../docs/mobile.md) — vue d'ensemble du mobile : PWA et
-  coquille native, marges système, limites connues.
+- [`docs/mobile.md`](https://github.com/zraidihassan/autoroute-copilot/blob/main/docs/mobile.md)
+  — vue d'ensemble du mobile : PWA et coquille native, marges système, limites
+  connues. Ce document vit dans le dépôt du projet complet, pas ici.

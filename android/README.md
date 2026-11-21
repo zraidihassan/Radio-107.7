@@ -1,6 +1,6 @@
 # Application Android — Radio 107.7
 
-Construire et installer l'APK. Le projet natif vit dans `woody-ui/android/` ; il
+Construire et installer l'APK. Le projet natif vit dans `android/` ; il
 embarque la même application web que celle servie par l'ingress.
 
 ## Prérequis
@@ -16,7 +16,6 @@ Le dépôt ne versionne ni le JDK ni le SDK : ce sont des installations de poste
 ## Construire l'APK
 
 ```bash
-cd woody-ui
 npm ci
 npm run apk
 ```
@@ -24,7 +23,7 @@ npm run apk
 Le résultat est ici :
 
 ```
-woody-ui/android/app/build/outputs/apk/debug/app-debug.apk
+android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `npm run apk` enchaîne trois étapes : `ng build` produit le bundle web,
@@ -42,7 +41,6 @@ rien modifier au serveur**, et une correction côté web profite au mobile sans
 republier l'APK.
 
 ```bash
-cd woody-ui
 CAP_SERVER_URL=https://info-trafic.woody-ai.cloud npm run apk:dist
 ```
 
@@ -62,7 +60,7 @@ Ce mode n'est utile que pour une démonstration hors réseau.
 ## Installer sur un téléphone
 
 ```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Ou copier l'APK sur l'appareil et l'ouvrir ; Android demandera d'autoriser
@@ -82,18 +80,19 @@ Il faut un APK ou un AAB **signé en release**, avec un keystore qui t'appartien
      -keyalg RSA -keysize 2048 -validity 10000
    ```
 
-2. Renseigner `woody-ui/android/keystore.properties` (non versionné) :
+2. Renseigner `android/keystore.properties` (non versionné) :
 
    ```
-   storeFile=../../radio1077.jks
+   storeFile=../radio1077.jks
    storePassword=...
    keyAlias=radio1077
    keyPassword=...
    ```
 
-3. Déclarer la signature dans `app/build.gradle`, puis :
+3. Déclarer la signature dans `app/build.gradle`, puis depuis `android/` :
 
    ```bash
+   cd android
    ./gradlew bundleRelease   # AAB, format attendu par le Play Store
    ./gradlew assembleRelease # APK signé, pour une distribution directe
    ```
