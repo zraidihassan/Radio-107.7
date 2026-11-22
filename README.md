@@ -126,6 +126,64 @@ En coquille distante, la page vient du site lui-même : l'API est appelée en
 relatif, les cookies sont first-party, et ni CORS ni `SameSite` n'entrent en jeu.
 C'est le mode qui fonctionne sans rien changer au serveur.
 
+## Installer sur un iPhone réel
+
+Le simulateur n'exige aucune signature ; un iPhone, si. C'est la seule étape qui
+change par rapport au simulateur.
+
+### 1. Déclarer l'équipe de signature
+
+Le projet n'a pas de `DEVELOPMENT_TEAM` : il faut la choisir une fois.
+
+Dans `ios/App/App.xcworkspace` (et non `App.xcodeproj`), cible **App** puis
+onglet **Signing & Capabilities** :
+
+- cocher **Automatically manage signing** ;
+- sélectionner votre **Team** dans le menu déroulant.
+
+L'identifiant `net.woody.radio1077` et la signature automatique sont déjà en
+place ; il ne manque que l'équipe.
+
+### 2. Construire et installer
+
+```bash
+CAP_SERVER_URL=https://info-trafic.woody-ai.cloud npm run ios:dist
+```
+
+Puis, dans Xcode, choisir l'iPhone branché (et non un simulateur) et lancer avec
+`⌘R`. Le câble n'est nécessaire que la première fois.
+
+### 3. Faire confiance au certificat, sur l'iPhone
+
+Réglages → Général → VPN et gestion de l'appareil → votre Apple ID → **Faire
+confiance**. Sans cette étape, l'application refuse de se lancer.
+
+### Durée de validité
+
+| | Compte gratuit | Apple Developer (99 $/an) |
+|---|---|---|
+| Validité | **7 jours** | 1 an |
+| Limite | 3 apps, 10 appareils | 100 appareils en Ad Hoc |
+| TestFlight | non | oui |
+
+Au-delà de la durée de validité, l'application cesse de s'ouvrir : il faut
+reconstruire depuis Xcode.
+
+### Réseau
+
+L'iPhone n'utilise pas le réseau du Mac, contrairement au simulateur. L'adresse
+de production étant publique, il n'y a rien à configurer.
+
+`NSAppTransportSecurity` est absent d'`Info.plist`, donc ATS s'applique par
+défaut : HTTPS et TLS 1.2 minimum sont exigés. Le certificat de production
+satisfait ces contraintes.
+
+### Publier sur TestFlight
+
+Incrémenter la version avant l'envoi : `MARKETING_VERSION` et
+`CURRENT_PROJECT_VERSION` valent respectivement `1.0` et `1` à ce jour. Apple
+refuse un numéro de build déjà utilisé.
+
 ## Icônes
 
 Les icônes et les écrans de démarrage des deux plateformes sont générés depuis
@@ -139,5 +197,9 @@ npm run icones
 ## Installation sans magasin
 
 L'application web est aussi une **PWA** : depuis un navigateur, « Ajouter à
-l'écran d'accueil » l'installe en plein écran. Sur iPhone, c'est la seule voie
-sans compte Apple Developer.
+l'écran d'accueil » l'installe en plein écran. C'est la seule voie qui ne demande
+ni Mac ni Xcode.
+
+Sur iPhone, un identifiant Apple gratuit suffit pour installer l'application
+depuis Xcode, mais pour **7 jours** seulement (voir « Installer sur un iPhone
+réel »). La PWA, elle, reste installée sans limite.
