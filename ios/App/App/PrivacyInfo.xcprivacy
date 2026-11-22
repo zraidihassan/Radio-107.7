@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  Déclaration de confidentialité, obligatoire depuis mai 2024 pour toute
+	  application déposée sur l'App Store. Apple refuse automatiquement une
+	  archive dont la cible ne contient pas ce fichier.
+
+	  Chaque API dite « à raison déclarée » doit annoncer un motif pris dans la
+	  liste fermée d'Apple. Déclarer une API inutilisée n'est pas neutre : c'est
+	  une fausse déclaration. On ne déclare donc ici que ce que l'application
+	  appelle réellement.
+
+	  - NSPrivacyAccessedAPICategoryUserDefaults : le thème clair/sombre est
+	    mémorisé côté WebView (localStorage, qui repose sur UserDefaults côté
+	    iOS). Motif CA92.1 : accès aux seules données de l'application elle-même.
+	-->
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+
+	<!--
+	  Aucune donnée n'est utilisée pour le pistage publicitaire : l'application
+	  ne suit l'utilisateur ni entre applications ni entre sites.
+	-->
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+
+	<!--
+	  Données collectées et liées à l'identité, car rattachées au compte :
+	  l'adresse électronique (facultative, saisie à l'inscription) et
+	  l'identifiant du compte. Toutes deux servent uniquement au fonctionnement
+	  de l'application — authentification et cloisonnement par réseau — et ne
+	  sont ni partagées, ni utilisées pour le pistage.
+	-->
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeEmailAddress</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeUserID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

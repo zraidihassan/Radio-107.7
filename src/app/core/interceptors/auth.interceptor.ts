@@ -4,6 +4,22 @@ import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
 /**
+ * Joint les cookies aux appels sortants.
+ *
+ * <p>Dans la WebView Capacitor, la page et l'API ne partagent pas la même origine
+ * (`capacitor://localhost` d'un côté, le serveur de l'autre). Or `HttpClient`
+ * n'envoie les cookies que pour l'origine de la page, sauf demande explicite :
+ * sans `withCredentials`, la session n'arrive jamais et toute requête authentifiée
+ * répond 401, comme si l'utilisateur n'était pas connecté.
+ *
+ * <p>Le drapeau est posé sans condition : en navigateur, l'API est de même origine
+ * et le réglage ne change rien. Les appels vers l'hôte du serveur sont visés par
+ * le préfixe absolu, ce qui évite de toucher aux ressources locales.
+ */
+export const credentialsInterceptor: HttpInterceptorFn = (req, next) =>
+  next(req.clone({ withCredentials: true }));
+
+/**
  * Ramène l'utilisateur à l'écran de connexion quand sa session n'existe plus.
  *
  * <p>Le 401 est sans ambiguïté : la session a expiré. Le 403, lui, recouvre deux

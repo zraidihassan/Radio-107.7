@@ -3,15 +3,16 @@
   "version": "1.0.0",
   "description": "Chatbot Woody - frontend Angular 19",
   "scripts": {
-    "start": "ng serve",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development",
-    "icones": "python3 scripts/generer-icones.py",
-    "cap:sync": "ng build && cap sync",
-    "cap:ios": "ng build && cap sync ios && cap open ios",
-    "cap:android": "ng build && cap sync android && cap open android",
     "apk": "ng build && cap sync android && cd android && ./gradlew assembleDebug",
-    "apk:dist": "ng build && CAP_SERVER_URL=${CAP_SERVER_URL:?definir CAP_SERVER_URL} cap sync android && cd android && ./gradlew assembleDebug"
+    "apk:dist": "ng build && CAP_SERVER_URL=${CAP_SERVER_URL:?definir CAP_SERVER_URL} cap sync android && cd android && ./gradlew assembleDebug",
+    "build": "ng build",
+    "cap:android": "ng build && cap sync android && cap open android",
+    "cap:ios": "ng build && cap sync ios && cap open ios",
+    "cap:sync": "ng build && cap sync",
+    "icones": "python3 scripts/generer-icones.py",
+    "ios:sign": "ng build && cap sync ios && cd ios/App && pod install && open App.xcworkspace",
+    "start": "ng serve",
+    "watch": "ng build --watch --configuration development"
   },
   "private": true,
   "dependencies": {

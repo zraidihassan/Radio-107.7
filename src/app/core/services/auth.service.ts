@@ -137,6 +137,20 @@ export class AuthService {
   }
 
   /**
+   * Efface le compte du titulaire connecté.
+   *
+   * <p>Exigé par l'App Store (règle 5.1.1) : l'inscription étant ouverte depuis
+   * l'application, la suppression doit l'être aussi. Le serveur ferme la session
+   * dans la foulée ; on remet donc l'état local à zéro, comme après une
+   * déconnexion.
+   */
+  async supprimerCompte(): Promise<void> {
+    await firstValueFrom(this.http.delete(`${this.base}/me`));
+    this._me.set(null);
+    this.chat.reset();
+  }
+
+  /**
    * Choisit la zone de diffusion du compte connecté ; null = tout son périmètre.
    *
    * <p>La zone était rangée dans la configuration DATEX, unique pour toute

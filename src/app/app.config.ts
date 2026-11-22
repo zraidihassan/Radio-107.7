@@ -2,7 +2,7 @@ import { ApplicationConfig, provideZoneChangeDetection, isDevMode } from '@angul
 import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
 import { retryInterceptor } from './core/interceptors/retry.interceptor';
-import { authInterceptor } from './core/interceptors/auth.interceptor';
+import { authInterceptor, credentialsInterceptor } from './core/interceptors/auth.interceptor';
 import { provideServiceWorker } from '@angular/service-worker';
 
 export const appConfig: ApplicationConfig = {
@@ -13,7 +13,8 @@ export const appConfig: ApplicationConfig = {
       // ce sont les valeurs par défaut d'Angular, déclarées ici explicitement
       // pour que le lien avec la configuration serveur reste visible.
       withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
-      withInterceptors([retryInterceptor, authInterceptor, errorInterceptor])), provideServiceWorker('ngsw-worker.js', {
+      withInterceptors([credentialsInterceptor, retryInterceptor, authInterceptor,
+        errorInterceptor])), provideServiceWorker('ngsw-worker.js', {
             enabled: !isDevMode(),
             registrationStrategy: 'registerWhenStable:30000'
           }),
