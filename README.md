@@ -111,6 +111,21 @@ npm run cap:ios      # build + synchronisation + ouverture de Xcode
 Ouvrir ensuite `App.xcworkspace` — **pas** `App.xcodeproj`, qui échoue avec
 « no such module Capacitor ».
 
+### Coquille distante (recommandé sur iOS)
+
+```bash
+CAP_SERVER_URL=https://info-trafic.woody-ai.cloud npm run ios:dist
+```
+
+Le bundle embarqué ne fonctionne pas sur iOS : la WebView sert la page depuis
+`capacitor://localhost` et appelle l'API en absolu, donc en **cross-site**. iOS
+bloque alors les cookies tiers — celui de session comme celui du jeton CSRF — et
+toute connexion échoue en 403, sans que le client puisse rien y voir.
+
+En coquille distante, la page vient du site lui-même : l'API est appelée en
+relatif, les cookies sont first-party, et ni CORS ni `SameSite` n'entrent en jeu.
+C'est le mode qui fonctionne sans rien changer au serveur.
+
 ## Icônes
 
 Les icônes et les écrans de démarrage des deux plateformes sont générés depuis

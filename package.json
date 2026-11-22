@@ -10,6 +10,7 @@
     "cap:ios": "ng build && cap sync ios && cap open ios",
     "cap:sync": "ng build && cap sync",
     "icones": "python3 scripts/generer-icones.py",
+    "ios:dist": "ng build && CAP_SERVER_URL=${CAP_SERVER_URL:?definir CAP_SERVER_URL} cap sync ios && cd ios/App && pod install && open App.xcworkspace",
     "ios:sign": "ng build && cap sync ios && cd ios/App && pod install && open App.xcworkspace",
     "start": "ng serve",
     "watch": "ng build --watch --configuration development"
