@@ -14,6 +14,7 @@ import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
 import { LoginComponent } from './features/auth/login.component';
 import { PerimetreComponent } from './features/auth/perimetre.component';
+import { SupprimerCompteComponent } from './features/auth/supprimer-compte.component';
 
 @Component({
   selector: 'woody-root',
@@ -22,7 +23,7 @@ import { PerimetreComponent } from './features/auth/perimetre.component';
   imports: [ChatbotWidgetComponent, FlashPanelComponent, FlashQueueComponent,
     ToolsPanelComponent, SyncStatusComponent, MappingEditorComponent, ZoneEditorComponent,
     ActivityPanelComponent, LoginComponent, PerimetreComponent, DrapeauComponent,
-    IconeComponent],
+    IconeComponent, SupprimerCompteComponent],
   template: `
     @if (!auth.checked()) {
       <p class="boot">Chargement…</p>
@@ -74,6 +75,14 @@ import { PerimetreComponent } from './features/auth/perimetre.component';
             [title]="'Connecté : ' + (auth.me()?.username ?? '') + ' — ' + (auth.me()?.perimeter ?? '')"
             aria-label="Se déconnecter"><woody-icone name="power" [size]="20" /></button>
 
+    <!-- Suppression du compte : exigée par l'App Store (règle 5.1.1) dès lors que
+         l'inscription est ouverte dans l'application. Le bouton est visible, pas
+         enfoui dans un sous-menu : Apple vérifie qu'on y accède sans détour. -->
+    <button type="button" class="corner-btn suppr-btn" (click)="supprOpen.set(true)"
+            title="Supprimer mon compte" aria-label="Supprimer mon compte">
+      <woody-icone name="trash" [size]="20" />
+    </button>
+
     <main class="demo">
       <h1>Radio 107.7</h1>
       <p>Assistant d'information trafic. Cliquez sur la bulle en bas à droite pour discuter avec l'assistant.</p>
@@ -83,6 +92,9 @@ import { PerimetreComponent } from './features/auth/perimetre.component';
     </main>
     <woody-chatbot-widget />
 
+    @if (supprOpen()) {
+      <woody-supprimer-compte (close)="supprOpen.set(false)" />
+    }
     @if (toolsOpen()) {
       <woody-tools-panel (close)="toolsOpen.set(false)" />
     }
@@ -115,6 +127,7 @@ import { PerimetreComponent } from './features/auth/perimetre.component';
       .zones-btn { right: 166px; }
       .journal-btn { right: 216px; }
       .logout-btn { right: 16px; background: #64748b; }
+      .suppr-btn { right: 66px; background: #b91c1c; }
       /* À GAUCHE, et non dans la grappe de droite : celle-ci compte deux boutons
          pour une société et cinq pour l'administrateur, si bien qu'aucune
          position fixe à droite ne convient aux deux. */
@@ -140,6 +153,7 @@ import { PerimetreComponent } from './features/auth/perimetre.component';
         .demo p { font-size: 0.92rem; }
         .corner-btn { top: calc(12px + env(safe-area-inset-top, 0px)); width: 38px; height: 38px; }
         .logout-btn { right: 12px; }
+        .suppr-btn { right: 56px; }
         .langue-badge { left: 12px; }
         .tools-btn { right: 56px; }
         .mapping-btn { right: 100px; }
@@ -156,6 +170,7 @@ export class AppComponent {
   protected readonly mappingOpen = signal(false);
   protected readonly zonesOpen = signal(false);
   protected readonly journalOpen = signal(false);
+  protected readonly supprOpen = signal(false);
   // Initialise le thème dès le démarrage.
   private readonly theme = inject(ThemeService);
 
