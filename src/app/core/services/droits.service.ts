@@ -35,11 +35,16 @@ export class DroitsService {
    * Onglet DATEX du paramétrage : source distante, identifiants SFTP, lancement
    * des synchronisations.
    *
-   * <p>Fermé aux comptes mobiles, sauf à l'administrateur : c'est un réglage
-   * d'exploitation, pas une préférence, et l'application installée n'a pas à
-   * exposer une source de fichiers à un utilisateur de terrain.
+   * <p>Réservé aux comptes dont le métier est l'exploitation autoroutière, et
+   * fermé aux autres quel que soit l'appareil : le serveur porte cette règle
+   * dans l'attribut `professionnelAutoroute`, que l'on interroge plutôt que de
+   * la déduire du périmètre ici.
+   *
+   * <p>Le mode natif n'entre plus en jeu. Il décidait seul auparavant, si bien
+   * qu'un compte AUTRES ouvrait l'onglet depuis un navigateur et le perdait sur
+   * téléphone, sans qu'aucune règle métier n'explique cet écart.
    */
-  readonly ongletDatex = computed(() => this.auth.isAdmin() || !this.mobile);
+  readonly ongletDatex = computed(() => this.auth.estProfessionnelAutoroute());
 
   /**
    * Bouton « changer de zone », après la première connexion.

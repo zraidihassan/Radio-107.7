@@ -134,19 +134,45 @@ describe('DroitsService', () => {
   });
 
   describe('onglet DATEX du paramétrage', () => {
-    it('reste ouvert sur le web, à tous les comptes', async () => {
-      const { droits } = await monter({ perimeter: 'VINCI', admin: false });
+    for (const perimeter of ['VINCI', 'SANEF', 'DIT']) {
+      it(`reste ouvert au périmètre ${perimeter}, sur le web comme sur mobile`, async () => {
+        const web = await monter({ perimeter, professionnelAutoroute: true });
+        expect(web.droits.ongletDatex()).toBeTrue();
+        const mobile = await monter({ perimeter, professionnelAutoroute: true }, { mobile: true });
+        expect(mobile.droits.ongletDatex()).toBeTrue();
+      });
+    }
+
+    it("reste ouvert à l'administrateur quel que soit son périmètre", async () => {
+      const { droits } = await monter({ perimeter: 'AUTRES', admin: true, professionnelAutoroute: true });
       expect(droits.ongletDatex()).toBeTrue();
     });
 
-    it('se ferme sur mobile aux comptes des sociétés', async () => {
-      const { droits } = await monter({ perimeter: 'VINCI' }, { mobile: true });
+    it('se ferme aux autres sociétés, y compris depuis un navigateur', async () => {
+      const { droits } = await monter({ perimeter: 'AUTRES', professionnelAutoroute: false });
       expect(droits.ongletDatex()).toBeFalse();
     });
 
-    it("reste ouvert sur mobile à l'administrateur", async () => {
-      const { droits } = await monter({ admin: true }, { mobile: true });
-      expect(droits.ongletDatex()).toBeTrue();
+    it("suit l'attribut du serveur plutôt que le périmètre", async () => {
+      const { droits } = await monter({ perimeter: 'VINCI', professionnelAutoroute: false });
+      expect(droits.ongletDatex()).toBeFalse();
+    });
+
+    it("se ferme sans session", async () => {
+      const { droits } = await monter(null);
+      expect(droits.ongletDatex()).toBeFalse();
+    });
+
+    describe("avant que l'API ne renvoie l'attribut", () => {
+      it('retombe sur les trois réseaux et l’administrateur', async () => {
+        const { droits } = await monter({ perimeter: 'SANEF', admin: false });
+        expect(droits.ongletDatex()).toBeTrue();
+      });
+
+      it('ferme l’onglet aux autres sociétés', async () => {
+        const { droits } = await monter({ perimeter: 'AUTRES', admin: false });
+        expect(droits.ongletDatex()).toBeFalse();
+      });
     });
   });
 
