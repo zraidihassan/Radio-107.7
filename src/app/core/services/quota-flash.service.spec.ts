@@ -39,7 +39,7 @@ describe('QuotaFlashService', () => {
     expect(quota.disponible()).toBeTrue();
 
     for (let i = 0; i < PLAFOND; i++) {
-      quota.enregistrer();
+      quota.reserver();
     }
 
     expect(quota.utilisees()).toBe(3);
@@ -51,7 +51,7 @@ describe('QuotaFlashService', () => {
     expect(quota.delai()).toBe('');
 
     for (let i = 0; i < PLAFOND; i++) {
-      quota.enregistrer();
+      quota.reserver();
     }
     jasmine.clock().tick(6 * 60 * 1000);
 
@@ -61,7 +61,7 @@ describe('QuotaFlashService', () => {
   it('rallume le bouton quand la fenêtre s’écoule, sans action de l’utilisateur', () => {
     ouvrirSession('demo');
     for (let i = 0; i < PLAFOND; i++) {
-      quota.enregistrer();
+      quota.reserver();
     }
     expect(quota.disponible()).toBeFalse();
 
@@ -74,23 +74,26 @@ describe('QuotaFlashService', () => {
   it('ne retient que l’heure écoulée, pas les générations plus anciennes', () => {
     ouvrirSession('demo');
     for (let i = 0; i < PLAFOND; i++) {
-      quota.enregistrer();
+      expect(quota.reserver()).toBeTrue();
     }
-    jasmine.clock().tick(45 * 60 * 1000);
-    quota.enregistrer();
-    expect(quota.utilisees()).toBe(4);
-    expect(quota.disponible()).toBeFalse();
 
-    // Les trois premières sortent de la fenêtre, la quatrième y reste seule.
+    // 45 min plus tard, les trois premières comptent encore : la quatrième est
+    // refusée, et la fenêtre reste à trois.
+    jasmine.clock().tick(45 * 60 * 1000);
+    expect(quota.reserver()).toBeFalse();
+    expect(quota.utilisees()).toBe(3);
+
+    // 65 min après le début, les trois premières sont sorties de la fenêtre.
     jasmine.clock().tick(20 * 60 * 1000);
+    expect(quota.utilisees()).toBe(0);
+    expect(quota.reserver()).toBeTrue();
     expect(quota.utilisees()).toBe(1);
-    expect(quota.disponible()).toBeTrue();
   });
 
   it('tient un compteur distinct par compte', () => {
     ouvrirSession('alice');
     for (let i = 0; i < PLAFOND; i++) {
-      quota.enregistrer();
+      quota.reserver();
     }
     expect(quota.disponible()).toBeFalse();
 
@@ -104,7 +107,7 @@ describe('QuotaFlashService', () => {
 
   it('repart de zéro pour un visiteur déconnecté', () => {
     ouvrirSession('alice');
-    quota.enregistrer();
+    quota.reserver();
     expect(quota.utilisees()).toBe(1);
 
     ouvrirSession(null);
@@ -114,7 +117,7 @@ describe('QuotaFlashService', () => {
   it('survit à un rechargement de page', () => {
     ouvrirSession('demo');
     for (let i = 0; i < 2; i++) {
-      quota.enregistrer();
+      quota.reserver();
     }
 
     // Nouvelle instance : c'est ce que fait un rechargement, le service étant un
@@ -133,5 +136,81 @@ describe('QuotaFlashService', () => {
 
     expect(quota.utilisees()).toBe(0);
     expect(quota.disponible()).toBeTrue();
+  });
+
+  it('refuse la quatrième réservation, et n’en consomme aucune', () => {
+    ouvrirSession('demo');
+
+    expect(quota.reserver()).toBeTrue();
+    expect(quota.reserver()).toBeTrue();
+    expect(quota.reserver()).toBeTrue();
+    expect(quota.reserver()).toBeFalse();
+
+    // Le refus ne doit rien ajouter : le compte reste à trois, pas à quatre.
+    expect(quota.utilisees()).toBe(3);
+  });
+
+  it('ne consomme qu’une place pour deux réservations concurrentes', () => {
+    ouvrirSession('demo');
+    quota.reserver();
+    quota.reserver();
+
+    // Deux générations parties du même compteur, comme deux clics dans la même
+    // milliseconde : la troisième place doit aller à une seule des deux.
+    const a = quota.reserver();
+    const b = quota.reserver();
+
+    expect([a, b]).toEqual([true, false]);
+    expect(quota.utilisees()).toBe(3);
+  });
+
+  it('rend la place quand la génération échoue', () => {
+    ouvrirSession('demo');
+    quota.reserver();
+    expect(quota.utilisees()).toBe(1);
+
+    quota.annuler();
+
+    expect(quota.utilisees()).toBe(0);
+    expect(quota.disponible()).toBeTrue();
+  });
+
+  it('rend la place réservée sans toucher aux plus anciennes', () => {
+    ouvrirSession('demo');
+    quota.reserver();
+    jasmine.clock().tick(60 * 1000);
+    quota.reserver();
+    jasmine.clock().tick(60 * 1000);
+    quota.reserver();
+
+    quota.annuler();
+
+    expect(quota.utilisees()).toBe(2);
+  });
+
+  it('n’écrit dans le stockage que les horodatages encore comptants', () => {
+    ouvrirSession('demo');
+    quota.reserver();
+    quota.reserver();
+
+    // Deux heures plus tard, une réservation : les deux premières sont périmées.
+    jasmine.clock().tick(2 * 60 * 60 * 1000);
+    quota.reserver();
+
+    const brut = JSON.parse(localStorage.getItem('woody.flash.quota.demo')!);
+    expect(brut.length).toBe(1);
+  });
+
+  it('supprime la clé du stockage quand plus rien ne compte', () => {
+    ouvrirSession('demo');
+    quota.reserver();
+    expect(localStorage.getItem('woody.flash.quota.demo')).not.toBeNull();
+
+    // La fenêtre s'écoule ; la réservation suivante réécrit une liste vide.
+    jasmine.clock().tick(FENETRE + 1000);
+    quota.reserver();
+    quota.annuler();
+
+    expect(localStorage.getItem('woody.flash.quota.demo')).toBeNull();
   });
 });

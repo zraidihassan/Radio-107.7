@@ -269,6 +269,16 @@ export class FlashPanelComponent implements OnInit {
     }
     this.loading.set(true);
     this.error.set(null);
+    // Place réservée AVANT l'appel, et de façon synchrone : c'est ce qui empêche
+    // deux générations parties en parallèle de consommer la même dernière place.
+    // Réservée après la vérification ci-dessus, sans quoi elle serait toujours
+    // refusée quand le plafond est atteint.
+    const reserve = this.auth.isAdmin() || this.quota.reserver();
+    if (!reserve) {
+      this.loading.set(false);
+      this.error.set('Plafond de la version gratuite atteint : trois flashs par heure.');
+      return;
+    }
     const text = this.customText().trim();
 
     this.flashService
@@ -281,15 +291,15 @@ export class FlashPanelComponent implements OnInit {
       .subscribe({
       next: (f) => {
         this.flash.set(f);
-        // Décompté après le succès : un échec réseau ne doit pas coûter un flash.
-        if (!this.auth.isAdmin()) {
-          this.quota.enregistrer();
-        }
         this.loading.set(false);
         // Lecture immédiate : on est dans le geste utilisateur (clic), donc play() est autorisé.
         queueMicrotask(() => this.play());
       },
       error: (e) => {
+        // La place est rendue : un échec réseau ne doit pas coûter un flash.
+        if (!this.auth.isAdmin()) {
+          this.quota.annuler();
+        }
         this.error.set(e?.error?.detail ?? 'Échec de la génération du flash');
         this.loading.set(false);
       },

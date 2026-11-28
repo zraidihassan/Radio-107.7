@@ -10,9 +10,17 @@ import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angul
  *
  * <p>L'horodatage est conservé dans le stockage local, par compte : sans cela un
  * simple rechargement de page aurait remis le compteur à zéro, ce qui rendait la
- * limite décorative. Le stockage local n'est pas une garantie — un utilisateur
- * déterminé peut l'effacer — mais l'API reste le juge, et elle seule peut refuser
- * un quatrième flash. Ce plafond-ci sert à informer AVANT l'effort, pas à protéger.
+ * limite décorative.
+ *
+ * <p><b>Ce plafond n'est pas une garantie, et il ne faut pas le lire comme telle.</b>
+ * Il vit dans le navigateur : effacer le stockage, changer de navigateur ou appeler
+ * l'API directement le contourne. Le seul plafond opposable serait celui du serveur,
+ * et {@code POST /flash-bulletins} ne le vérifie pas aujourd'hui — le backend n'a
+ * aucune notion de quota. Ce service-ci sert donc à informer avant l'effort : dire
+ * « il vous reste un flash » plutôt que de laisser découvrir un refus.
+ *
+ * <p>Pour que la limite tienne réellement, elle doit être appliquée côté serveur,
+ * par compte et par fenêtre glissante. C'est un changement d'API, pas d'IHM.
  */
 @Injectable({ providedIn: 'root' })
 export class QuotaFlashService {
@@ -89,17 +97,49 @@ export class QuotaFlashService {
   }
 
   /**
-   * Enregistre une génération qui vient d'aboutir.
+   * Réserve un flash, ou renvoie faux si le plafond est atteint.
    *
-   * <p>Appelée APRÈS le succès, jamais avant : un échec réseau ne doit pas coûter
-   * un flash sur les trois.
+   * <p>À appeler AVANT la génération, et de façon synchrone : c'est cette
+   * immédiateté qui rend la réservation atomique. Deux générations parties en
+   * parallèle la même milliseconde verraient toutes deux un compteur libre et
+   * consommeraient deux places pour un seul créneau — voire un quatrième flash.
+   *
+   * <p>Un échec doit rendre la place via {@link annuler}, faute de quoi une panne
+   * réseau coûterait un flash sur les trois.
+   *
+   * <p>Ce compteur ne protège rien face à un utilisateur déterminé — effacer le
+   * stockage le remet à zéro. Le seul plafond opposable est celui du serveur ; à ce
+   * jour l'API ne l'applique pas, et cette réservation est donc une information,
+   * pas une garantie.
    */
-  enregistrer(): void {
+  reserver(): boolean {
+    if (!this.disponible()) {
+      return false;
+    }
     const maintenant = Date.now();
     const liste = [...this.dansLaFenetre(this._horodatages()), maintenant];
     this._horodatages.set(liste);
     if (this.compte !== null) {
       this.ecrire(this.compte, liste);
+    }
+    return true;
+  }
+
+  /**
+   * Rend le dernier créneau réservé, après un échec de génération.
+   *
+   * <p>Retire la réservation la plus récente plutôt que la dernière de la liste :
+   * une réservation concurrente plus tardive doit rester valable.
+   */
+  annuler(): void {
+    const liste = this._horodatages();
+    if (liste.length === 0) {
+      return;
+    }
+    const retenues = liste.slice(0, -1);
+    this._horodatages.set(retenues);
+    if (this.compte !== null) {
+      this.ecrire(this.compte, retenues);
     }
   }
 
@@ -138,9 +178,26 @@ export class QuotaFlashService {
     }
   }
 
+  /**
+   * Écrit la fenêtre courante, et rien de plus.
+   *
+   * <p>Seuls les horodatages encore comptants sont conservés : le stockage est borné
+   * à une heure d'usage, quelle que soit l'ancienneté de la clé. Sans cet élagage à
+   * l'écriture, la liste ne se réduisait qu'à la lecture suivante — un compte très
+   * actif pouvait accumuler des centaines d'entrées périmées avant de revenir.
+   *
+   * <p>Quand plus rien ne reste, la clé est supprimée : c'est ce qui empêche le
+   * stockage de croître avec le nombre de comptes passés par ce navigateur.
+   */
   private ecrire(username: string, liste: number[]): void {
+    const retenues = this.dansLaFenetre(liste);
+    const cle = this.cle(username);
     try {
-      localStorage.setItem(this.cle(username), JSON.stringify(liste));
+      if (retenues.length === 0) {
+        localStorage.removeItem(cle);
+        return;
+      }
+      localStorage.setItem(cle, JSON.stringify(retenues));
     } catch {
       /* navigation privée, quota plein : le décompte reste en mémoire */
     }
