@@ -115,15 +115,19 @@ export class ChoixZoneComponent {
   /**
    * Zones du périmètre du compte, par nom.
    *
-   * <p>Un compte DIT ne porte pas de réseau dans le référentiel : son découpage
-   * est départemental, donc on ne filtre pas et on propose tout.
+   * <p>Les deux côtés sont normalisés — majuscules, espaces retirés — parce qu'ils
+   * viennent de sources différentes : le périmètre du compte et le référentiel des
+   * zones. Une comparaison stricte écartait les zones d'un compte dont le réseau
+   * s'écrit « Vinci » ou porte une espace de trop dans une livraison.
+   *
+   * <p>La règle reprend celle du serveur (`Perimeter.accepts`) plutôt que de la
+   * réinventer : `AUTRES` n'est pas un réseau mais le complément — tout ce qui n'est
+   * couvert ni par VINCI ni par SANEF —, `DIT` et `TOUT` ne restreignent pas par
+   * société, et `AUCUN` ne laisse rien passer.
    */
   protected readonly zones = computed(() => {
-    const perimetre = (this.auth.me()?.perimeter ?? '').toUpperCase();
-    const liste = this.toutes();
-    const retenues = perimetre === 'DIT'
-      ? liste
-      : liste.filter((z) => z.network === perimetre);
+    const perimetre = normaliser(this.auth.me()?.perimeter);
+    const retenues = this.toutes().filter((z) => accepte(perimetre, normaliser(z.network)));
     return [...new Set(retenues.map((z) => z.name))].sort();
   });
 
@@ -154,5 +158,35 @@ export class ChoixZoneComponent {
     } finally {
       this.busy.set(false);
     }
+  }
+}
+
+/** Réseau ou périmètre ramené à sa forme comparable : majuscules, sans espaces. */
+function normaliser(valeur: string | null | undefined): string {
+  return (valeur ?? '').trim().toUpperCase();
+}
+
+/** Réseaux explicitement nommés : le périmètre `AUTRES` en est le complément. */
+const NOMMES = ['VINCI', 'SANEF'];
+
+/**
+ * Vrai si le périmètre du compte retient une zone de ce réseau.
+ *
+ * <p>Transcription de `Perimeter.accepts` du backend : une règle qui diverge de
+ * celle du serveur propose des zones que le serveur écartera ensuite, ou en cache
+ * qui étaient valables. Un réseau vide est retenu — c'est le sens sûr de l'erreur,
+ * comme côté serveur.
+ */
+function accepte(perimetre: string, reseau: string): boolean {
+  switch (perimetre) {
+    case 'DIT':
+    case 'TOUT':
+      return true;
+    case 'AUCUN':
+      return false;
+    case 'AUTRES':
+      return reseau === '' || !NOMMES.includes(reseau);
+    default:
+      return reseau === '' || reseau === perimetre;
   }
 }

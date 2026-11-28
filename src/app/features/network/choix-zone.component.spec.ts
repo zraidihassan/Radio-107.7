@@ -96,6 +96,37 @@ describe('ChoixZoneComponent', () => {
     expect(options(fixture)).toEqual(['— tout le réseau —', 'ASF']);
   });
 
+  it('apparie le périmètre et le référentiel sans tenir compte de la casse ni des espaces', async () => {
+    const fixture = await monter(' vinci ', {
+      liste: [
+        { id: 1, network: 'Vinci', name: 'ASF', departments: ['44'] },
+        { id: 2, network: ' VINCI  ', name: 'Escota', departments: ['83'] },
+        { id: 3, network: 'SANEF', name: 'SANEF', departments: ['59'] },
+      ],
+    });
+
+    expect(options(fixture)).toEqual(['— tout le réseau —', 'ASF', 'Escota']);
+  });
+
+  it('présente à un compte AUTRES les zones hors VINCI et SANEF', async () => {
+    const fixture = await monter('AUTRES', {
+      liste: [
+        { id: 1, network: 'VINCI', name: 'ASF', departments: ['44'] },
+        { id: 2, network: 'SANEF', name: 'SANEF', departments: ['59'] },
+        { id: 3, network: 'APRR', name: 'APRR', departments: ['21'] },
+        { id: 4, network: 'COFIROUTE', name: 'Cofiroute', departments: ['37'] },
+      ],
+    });
+
+    expect(options(fixture)).toEqual(['— tout le réseau —', 'APRR', 'Cofiroute']);
+  });
+
+  it('ne propose rien à un compte sans périmètre choisi', async () => {
+    const fixture = await monter('AUCUN');
+
+    expect(options(fixture)).toEqual(['— tout le réseau —']);
+  });
+
   it('laisse « tout le réseau » choisi par défaut', async () => {
     const fixture = await monter('VINCI');
 
