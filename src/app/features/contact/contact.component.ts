@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, output, signal } from '@angular/core';
 import { ContactService } from '../../core/services/contact.service';
 import { IconeComponent } from '../../shared/icone.component';
 
@@ -116,6 +116,7 @@ import { IconeComponent } from '../../shared/icone.component';
 })
 export class ContactComponent {
   private readonly contact = inject(ContactService);
+  private readonly element = inject(ElementRef<HTMLElement>);
 
   readonly close = output<void>();
 
@@ -166,6 +167,18 @@ export class ContactComponent {
 
   protected retirerImage(): void {
     this.image.set(null);
+    // Le champ fichier garde sa valeur : sans cette remise à zéro, reselectionner
+    // le même fichier ne déclenche pas `change`, et le navigateur continue de
+    // joindre un fichier que l'écran ne montre plus.
+    const input = this.champImage();
+    if (input !== null) {
+      input.value = '';
+    }
+  }
+
+  /** Champ fichier du gabarit, quand le panneau est monté. */
+  private champImage(): HTMLInputElement | null {
+    return this.element.nativeElement.querySelector('input[type=file]');
   }
 
   protected async envoyer(): Promise<void> {
