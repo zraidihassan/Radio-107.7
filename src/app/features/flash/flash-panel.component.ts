@@ -12,6 +12,7 @@ import {
 import { Flash, FlashModel } from '../../core/models/flash.models';
 import { FlashService } from '../../core/services/flash.service';
 import { AuthService } from '../../core/services/auth.service';
+import { QuotaFlashService } from '../../core/services/quota-flash.service';
 import { FlashTextComponent } from '../../shared/flash-text.component';
 
 /**
@@ -87,9 +88,21 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
       </fieldset>
 
       <div class="actions">
-        <button type="button" (click)="generate()" [disabled]="loading()">
+        <button type="button" (click)="generate()" [disabled]="loading() || plafondAtteint()">
           {{ loading() ? 'Génération…' : 'Générer le flash' }}
         </button>
+        <!-- Le plafond est annoncé, pas seulement appliqué : un bouton qui grise
+             sans explication se lit comme une panne. -->
+        @if (!auth.isAdmin()) {
+          <small class="quota">
+            @if (!plafondAtteint()) {
+              Version gratuite — {{ quota.utilisees() }}/{{ PLAFOND }} flashs sur la dernière heure.
+            } @else {
+              Version gratuite — plafond de {{ PLAFOND }} flashs par heure atteint.
+              Nouvelle génération possible dans {{ quota.delai() }}.
+            }
+          </small>
+        }
       </div>
 
       @if (error(); as e) {
@@ -125,7 +138,9 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
         border: 1px solid var(--woody-border); background: var(--woody-surface);
         color: var(--woody-text); font-family: inherit;
       }
-      .actions { display: flex; gap: 8px; margin-top: 10px; }
+      .actions { display: flex; flex-wrap: wrap; align-items: center;
+        gap: 8px; margin-top: 10px; }
+      .quota { flex: 1 1 100%; color: var(--woody-muted); font-size: 12px; line-height: 1.4; }
       .modes { border: 1px solid var(--woody-border); border-radius: 10px;
         padding: 6px 12px 10px; margin: 10px 0 0; }
       .modes legend { font-size: 0.8rem; color: var(--woody-muted); padding: 0 4px; }
@@ -153,7 +168,8 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
 })
 export class FlashPanelComponent implements OnInit {
   private readonly flashService = inject(FlashService);
-  private readonly auth = inject(AuthService);
+  /** Exposé au gabarit : le plafond de la version gratuite épargne l'administrateur. */
+  protected readonly auth = inject(AuthService);
   private readonly player = viewChild<ElementRef<HTMLAudioElement>>('player');
 
   /** Complet par défaut : c'est le bulletin qui ne ment jamais par omission. */
@@ -179,6 +195,16 @@ export class FlashPanelComponent implements OnInit {
   });
   readonly customText = signal('');
   readonly flash = signal<Flash | null>(null);
+  /** Plafond de la version gratuite, exposé au gabarit pour le message. */
+  protected readonly PLAFOND = QuotaFlashService.PLAFOND;
+  protected readonly quota = inject(QuotaFlashService);
+  /**
+   * Le plafond s'applique aux comptes des sociétés, pas à l'administrateur : c'est
+   * lui qui exploite l'instance et produit les bulletins de démonstration. Le
+   * brider reviendrait à l'empêcher de travailler sur sa propre installation.
+   */
+  protected readonly plafondAtteint = computed(
+    () => !this.auth.isAdmin() && !this.quota.disponible());
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
@@ -235,8 +261,24 @@ export class FlashPanelComponent implements OnInit {
   }
 
   generate(): void {
+    // Le plafond est revérifié ici : le bouton peut être resté actif dans un
+    // onglet ouvert avant que la fenêtre d'une heure ne se referme.
+    if (this.plafondAtteint()) {
+      this.error.set('Plafond de la version gratuite atteint : trois flashs par heure.');
+      return;
+    }
     this.loading.set(true);
     this.error.set(null);
+    // Place réservée AVANT l'appel, et de façon synchrone : c'est ce qui empêche
+    // deux générations parties en parallèle de consommer la même dernière place.
+    // Réservée après la vérification ci-dessus, sans quoi elle serait toujours
+    // refusée quand le plafond est atteint.
+    const reserve = this.auth.isAdmin() || this.quota.reserver();
+    if (!reserve) {
+      this.loading.set(false);
+      this.error.set('Plafond de la version gratuite atteint : trois flashs par heure.');
+      return;
+    }
     const text = this.customText().trim();
 
     this.flashService
@@ -254,6 +296,10 @@ export class FlashPanelComponent implements OnInit {
         queueMicrotask(() => this.play());
       },
       error: (e) => {
+        // La place est rendue : un échec réseau ne doit pas coûter un flash.
+        if (!this.auth.isAdmin()) {
+          this.quota.annuler();
+        }
         this.error.set(e?.error?.detail ?? 'Échec de la génération du flash');
         this.loading.set(false);
       },

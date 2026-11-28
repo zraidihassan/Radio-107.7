@@ -6,6 +6,7 @@
     "apk": "ng build && cap sync android && cd android && ./gradlew assembleDebug",
     "apk:dist": "ng build && CAP_SERVER_URL=${CAP_SERVER_URL:?definir CAP_SERVER_URL} cap sync android && cd android && ./gradlew assembleDebug",
     "build": "ng build",
+    "test": "ng test",
     "cap:android": "ng build && cap sync android && cap open android",
     "cap:ios": "ng build && cap sync ios && cap open ios",
     "cap:sync": "ng build && cap sync",
@@ -38,6 +39,12 @@
     "@angular/cli": "^19.0.0",
     "@angular/compiler-cli": "^19.0.0",
     "@capacitor/cli": "^7.6.10",
+    "@types/jasmine": "^5.1.15",
+    "jasmine-core": "^5.13.0",
+    "karma": "^6.4.4",
+    "karma-chrome-launcher": "^3.2.0",
+    "karma-jasmine": "^5.1.0",
+    "karma-jasmine-html-reporter": "^2.3.0",
     "typescript": "~5.6.0"
   }
 }

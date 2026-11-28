@@ -11,6 +11,7 @@ import { LlmConfig, LlmProvider, LlmTestResult, LLM_DEFAULT_BASE_URL } from '../
 import { TtsService } from '../../core/services/tts.service';
 import { TtsConfig, TtsEngine, TtsVoice } from '../../core/models/tts.models';
 import { AuthService } from '../../core/services/auth.service';
+import { DroitsService } from '../../core/services/droits.service';
 import { OverlayService } from '../../core/services/overlay.service';
 import { DrapeauComponent } from '../../shared/drapeau.component';
 import { LanguesService } from '../../core/services/langues.service';
@@ -78,7 +79,11 @@ interface LlmForm {
           <button type="button" [class.active]="tab() === 'llm'" (click)="switchTab('llm')">LLM</button>
         }
         <button type="button" [class.active]="tab() === 'voix'" (click)="switchTab('voix')">Voix</button>
-        <button type="button" [class.active]="tab() === 'datex'" (click)="switchTab('datex')">DATEX</button>
+        <!-- Source distante et identifiants SFTP : réglage d'exploitation, fermé
+             aux comptes mobiles sauf à l'administrateur (DroitsService). -->
+        @if (droits.ongletDatex()) {
+          <button type="button" [class.active]="tab() === 'datex'" (click)="switchTab('datex')">DATEX</button>
+        }
       </nav>
 
       <div class="body">
@@ -169,7 +174,7 @@ interface LlmForm {
               <div><span>Clé d'API</span><b>{{ l.apiKeySet ? 'enregistrée' : '—' }}</b></div>
             </div>
           }
-        } @else if (tab() === 'datex') {
+        } @else if (tab() === 'datex' && droits.ongletDatex()) {
           <div class="grid">
             <!-- Réglages de la SOURCE : ouverts aux sociétés. Chacune paramètre
                  son flux et déclenche ses synchronisations pendant la démonstration.
@@ -605,11 +610,24 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
   protected readonly zoneFigee = computed(
     () => !this.auth.isAdmin() && this.auth.me()?.perimeter === 'DIT');
   /** L'administrateur arrive sur le LLM ; une société sur la voix, son premier réglage. */
-  readonly tab = signal<'llm' | 'datex' | 'voix'>(this.auth.isAdmin() ? 'llm' : 'voix');
+  readonly tab = signal<'llm' | 'datex' | 'voix'>(this.ongletInitial());
 
   /** Styles disponibles : ils portent les langues proposées ci-dessus. */
   /** Langues disponibles : déduites des styles, par un service partagé avec l'écran principal. */
   protected readonly langues = inject(LanguesService);
+  protected readonly droits = inject(DroitsService);
+
+  /**
+   * Onglet ouvert au démarrage. DATEX pour qui n'a pas la clé du fournisseur mais
+   * a le droit d'exploiter la source — c'est le réglage qu'il vient chercher ; les
+   * autres arrivent sur la voix, le seul onglet qui leur soit ouvert.
+   */
+  private ongletInitial(): 'llm' | 'datex' | 'voix' {
+    if (this.auth.isAdmin()) {
+      return 'llm';
+    }
+    return this.droits.ongletDatex() ? 'datex' : 'voix';
+  }
 
   // --- DATEX ---
   readonly f = signal<SyncForm>({
@@ -753,6 +771,12 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
   }
 
   switchTab(t: 'llm' | 'datex' | 'voix'): void {
+    // Le contenu est gardé séparément du bouton : un onglet atteint par un autre
+    // chemin que son bouton — restauration d'état, évolution du gabarit — ne doit
+    // pas s'ouvrir au-delà du droit.
+    if ((t === 'datex' && !this.droits.ongletDatex()) || (t === 'llm' && !this.auth.isAdmin())) {
+      return;
+    }
     this.tab.set(t);
     this.message.set(null);
   }

@@ -20,14 +20,33 @@ import { AuthService } from '../../core/services/auth.service';
     <div class="wrap">
       <form class="card" (ngSubmit)="submit()">
         <h1>Radio 107.7</h1>
-        <p class="sub">Assistant d'information trafic</p>
+        <p class="sub">
+          @if (mode() === 'connexion') {
+            Assistant d'information trafic — accédez à votre compte.
+          } @else {
+            Assistant d'information trafic — créez votre compte gratuit.
+          }
+        </p>
 
         <label for="u">Identifiant</label>
         <input id="u" name="username" [(ngModel)]="username" autocomplete="username" required />
 
+        <!-- Les deux parcours ne mènent pas au même endroit : un titulaire de compte
+             entre et travaille ; une inscription crée un compte, puis choisit son
+             réseau. Le dire évite qu'un nouvel arrivant cherche un mot de passe qu'il
+             n'a pas, ou qu'un titulaire de compte le recrée par erreur. -->
         @if (mode() === 'inscription') {
+          <p class="note">
+            Nouveau compte : identifiant et mot de passe suffisent. Votre réseau vous
+            sera demandé juste après.
+          </p>
           <label for="e">Adresse e-mail <span class="opt">(facultatif)</span></label>
           <input id="e" name="email" type="email" [(ngModel)]="email" autocomplete="email" />
+        } @else {
+          <p class="note">
+            Compte existant : saisissez vos identifiants. Pour créer un compte,
+            utilisez « Créer un compte » ci-dessous.
+          </p>
         }
 
         <label for="p">Mot de passe</label>
@@ -48,7 +67,7 @@ import { AuthService } from '../../core/services/auth.service';
         <p class="bascule">
           @if (mode() === 'connexion') {
             Pas encore de compte ?
-            <a href="#" (click)="basculer('inscription', $event)">S'inscrire</a>
+            <a href="#" (click)="basculer('inscription', $event)">Créer un compte</a>
           } @else {
             Déjà un compte ?
             <a href="#" (click)="basculer('connexion', $event)">Se connecter</a>
@@ -90,6 +109,9 @@ import { AuthService } from '../../core/services/auth.service';
     .sub { margin: 0 0 14px; color: #8fa3c7; font-size: 13px; }
     label { font-size: 12px; color: #8fa3c7; margin-top: 8px; }
     .opt { color: #64748b; }
+    .note { margin: 10px 0 0; padding: 8px 10px; border-radius: 7px;
+            background: #0d1932; border: 1px solid #23375e;
+            color: #8fa3c7; font-size: 12px; line-height: 1.5; }
     .ou { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px;
           color: #8fa3c7; }
     .ou::before, .ou::after { content: ''; flex: 1; height: 1px; background: #23375e; }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { ChatbotWidgetComponent } from './features/chatbot/chatbot-widget.component';
 import { DrapeauComponent } from './shared/drapeau.component';
 import { IconeComponent } from './shared/icone.component';
@@ -9,6 +9,11 @@ import { ToolsPanelComponent } from './features/tools/tools-panel.component';
 import { SyncStatusComponent } from './features/tools/sync-status.component';
 import { MappingEditorComponent } from './features/mapping/mapping-editor.component';
 import { ZoneEditorComponent } from './features/network/zone-editor.component';
+import { ChoixZoneComponent } from './features/network/choix-zone.component';
+import { ContactComponent } from './features/contact/contact.component';
+import { DroitsService } from './core/services/droits.service';
+import { ChatStateService } from './core/services/chat-state.service';
+import { QuotaFlashService } from './core/services/quota-flash.service';
 import { ActivityPanelComponent } from './features/admin/activity-panel.component';
 import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
@@ -23,7 +28,7 @@ import { SupprimerCompteComponent } from './features/auth/supprimer-compte.compo
   imports: [ChatbotWidgetComponent, FlashPanelComponent, FlashQueueComponent,
     ToolsPanelComponent, SyncStatusComponent, MappingEditorComponent, ZoneEditorComponent,
     ActivityPanelComponent, LoginComponent, PerimetreComponent, DrapeauComponent,
-    IconeComponent, SupprimerCompteComponent],
+    IconeComponent, SupprimerCompteComponent, ChoixZoneComponent, ContactComponent],
   template: `
     @if (!auth.checked()) {
       <p class="boot">Chargement…</p>
@@ -47,6 +52,18 @@ import { SupprimerCompteComponent } from './features/auth/supprimer-compte.compo
             title="Mapping des sources d'ingestion" aria-label="Mapping"><woody-icone name="shuffle" [size]="20" /></button>
     }
 
+    <!-- Zone de diffusion et contact : deux actions de tous les jours, posées en
+         bas à gauche pour ne pas disputer les places fixes du coin haut-droit.
+         Changer de zone ne doit pas obliger à rouvrir la configuration DATEX. -->
+    <div class="dock">
+      @if (droits.zoneModifiable()) {
+        <button type="button" class="corner-btn dock-btn" (click)="zoneOpen.set(true)"
+                title="Changer de zone de diffusion" aria-label="Changer de zone"><woody-icone name="map" [size]="20" /></button>
+      }
+      <button type="button" class="corner-btn dock-btn" (click)="contactOpen.set(true)"
+              title="Contactez-nous" aria-label="Contactez-nous"><woody-icone name="send" [size]="20" /></button>
+    </div>
+
     <!-- Réglages ouverts à toutes les sociétés : voix des flashs et source DATEX.
          L'onglet LLM, lui, reste réservé à l'administrateur — c'est le seul qui
          expose une clé d'API. -->
@@ -57,19 +74,20 @@ import { SupprimerCompteComponent } from './features/auth/supprimer-compte.compo
          posée dessus, transparente et à la même taille. On garde ainsi le sélecteur
          plein écran du téléphone et la navigation au clavier, qu'une liste réécrite
          en HTML aurait perdus — tout en n'occupant qu'une pastille d'angle.
-         La liste n'apparaît que s'il y a un choix à faire. -->
-    @if (langues.plusieurs()) {
-      <span class="corner-btn langue-badge">
-        <woody-drapeau [lang]="auth.me()?.lang ?? 'fr'" [size]="16" />
-        <select class="langue-select" aria-label="Langue du bulletin"
-                [title]="'Bulletin en ' + langues.label(auth.me()?.lang ?? 'fr') + ' — cliquez pour changer'"
-                (change)="changerLangue($any($event.target).value)">
-          @for (l of langues.disponibles(); track l.code) {
-            <option [value]="l.code" [selected]="l.code === (auth.me()?.lang ?? 'fr')">{{ l.label }}</option>
-          }
-        </select>
-      </span>
-    }
+         Toujours présente, même si la liste des styles n'a pas encore répondu : la
+         masquer derrière « plusieurs langues » la faisait disparaître entièrement
+         quand l'appel échouait, et l'utilisateur n'avait plus aucun moyen de changer
+         de langue depuis l'écran principal. -->
+    <span class="corner-btn langue-badge">
+      <woody-drapeau [lang]="auth.me()?.lang ?? 'fr'" [size]="16" />
+      <select class="langue-select" aria-label="Langue du bulletin"
+              [title]="'Bulletin en ' + langues.label(auth.me()?.lang ?? 'fr') + ' — cliquez pour changer'"
+              (change)="changerLangue($any($event.target).value)">
+        @for (l of langues.disponibles(); track l.code) {
+          <option [value]="l.code" [selected]="l.code === (auth.me()?.lang ?? 'fr')">{{ l.label }}</option>
+        }
+      </select>
+    </span>
 
     <button type="button" class="corner-btn logout-btn" (click)="auth.logout()"
             [title]="'Connecté : ' + (auth.me()?.username ?? '') + ' — ' + (auth.me()?.perimeter ?? '')"
@@ -103,6 +121,12 @@ import { SupprimerCompteComponent } from './features/auth/supprimer-compte.compo
     }
     @if (zonesOpen()) {
       <woody-zone-editor (close)="zonesOpen.set(false)" />
+    }
+    @if (zoneOpen()) {
+      <woody-choix-zone (close)="zoneOpen.set(false)" (choisi)="zoneOpen.set(false)" />
+    }
+    @if (contactOpen()) {
+      <woody-contact (close)="contactOpen.set(false)" />
     }
     @if (journalOpen()) {
       <woody-activity-panel (close)="journalOpen.set(false)" />
@@ -143,6 +167,12 @@ import { SupprimerCompteComponent } from './features/auth/supprimer-compte.compo
         position: absolute; inset: 0; width: 100%; height: 100%;
         opacity: 0; cursor: pointer; border: none; padding: 0;
       }
+      /* Posé en bas à gauche, à l'opposé de la bulle du chatbot. */
+      .dock {
+        position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        display: flex; flex-direction: column; gap: 8px; z-index: 40;
+      }
+      .dock-btn { position: static; }
       .boot { text-align: center; margin-top: 40vh; color: var(--woody-muted); }
 
       /* Téléphone : les boutons d'angle sont resserrés pour tenir sous la
@@ -159,6 +189,7 @@ import { SupprimerCompteComponent } from './features/auth/supprimer-compte.compo
         .mapping-btn { right: 100px; }
         .zones-btn { right: 144px; }
         .journal-btn { right: 188px; }
+        .dock { left: 12px; }
       }
     `,
   ],
@@ -166,6 +197,11 @@ import { SupprimerCompteComponent } from './features/auth/supprimer-compte.compo
 export class AppComponent {
   protected readonly auth = inject(AuthService);
   protected readonly langues = inject(LanguesService);
+  protected readonly droits = inject(DroitsService);
+  private readonly chat = inject(ChatStateService);
+  private readonly quotaFlash = inject(QuotaFlashService);
+  protected readonly zoneOpen = signal(false);
+  protected readonly contactOpen = signal(false);
   protected readonly toolsOpen = signal(false);
   protected readonly mappingOpen = signal(false);
   protected readonly zonesOpen = signal(false);
@@ -178,6 +214,16 @@ export class AppComponent {
     // Rétablit la session au chargement. Le même appel récupère le cookie CSRF,
     // sans lequel la toute première connexion serait rejetée en 403.
     void this.auth.restore();
+
+    // Deux états qui dépendent du compte et doivent suivre ses changements :
+    // l'accès à la base documentaire, et le compteur de flashs de la version
+    // gratuite. Un effect les recale à chaque connexion, déconnexion ou
+    // changement de périmètre, sans que chaque écran ait à y penser.
+    effect(() => {
+      const me = this.auth.me();
+      this.chat.setRagAutorise(this.droits.rag());
+      this.quotaFlash.basculerSur(me?.username ?? null);
+    });
   }
 
   /**

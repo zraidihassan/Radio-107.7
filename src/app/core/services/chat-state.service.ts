@@ -21,6 +21,8 @@ export class ChatStateService {
   private readonly _messages = signal<ChatMessage[]>([]);
   private readonly _isLoading = signal<boolean>(false);
   private readonly _useRag = signal<boolean>(true);
+  /** Fixé par DroitsService au démarrage et au changement de compte. */
+  private ragAutorise = true;
   private readonly _error = signal<string | null>(null);
 
   // État public (lecture seule)
@@ -34,7 +36,31 @@ export class ChatStateService {
   readonly hasMessages = computed(() => this._messages().length > 0);
 
   toggleRag(): void {
+    if (!this.ragAutorise) {
+      return;
+    }
     this._useRag.update((v) => !v);
+  }
+
+  /**
+   * Ouvre ou ferme l'assistant documentaire au compte courant.
+   *
+   * <p>Quand il est fermé, le drapeau est FORCÉ à faux : la requête part sans
+   * `useRag`, et le serveur répond depuis les seuls événements trafic. Sans cela,
+   * un compte non autorisé héritait du `true` initial et interrogeait la base
+   * commune — le bouton masqué n'aurait caché que l'aspect.
+   */
+  setRagAutorise(autorise: boolean): void {
+    const etait = this.ragAutorise;
+    this.ragAutorise = autorise;
+    if (!autorise) {
+      this._useRag.set(false);
+    } else if (!etait) {
+      // On rouvre : sans cette remise à vrai, le compte autorisé garderait le
+      // drapeau éteint par la première évaluation — celle du démarrage, faite
+      // avant que /auth/me n'ait répondu — et n'interrogerait jamais la base.
+      this._useRag.set(true);
+    }
   }
 
   send(text: string): void {
