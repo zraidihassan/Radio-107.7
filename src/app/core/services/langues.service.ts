@@ -1,4 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AuthService } from './auth.service';
 import { FlashService } from './flash.service';
 import { FlashModel } from '../models/flash.models';
 
@@ -25,18 +26,41 @@ export interface Langue {
  * principal en a eu besoin à son tour, et deux copies de la même règle finissent
  * toujours par diverger.
  *
- * <p>Les styles ne sont demandés qu'une fois pour toute l'application.
+ * <p>Les styles ne sont demandés qu'une fois pour toute l'application — mais
+ * seulement une fois la session établie : `/flash/models` est protégé, et un appel
+ * lancé avant `restore()` revenait en 401, laissant la liste vide. L'anglais
+ * disparaissait alors de la bascule de l'écran principal.
  */
 @Injectable({ providedIn: 'root' })
 export class LanguesService {
+  private readonly auth = inject(AuthService);
   private readonly flash = inject(FlashService);
   private readonly modeles = signal<FlashModel[]>([]);
+  private charge = false;
 
   constructor() {
+    // Attend l'identité : la requête part dès qu'un compte est connecté, et une
+    // seule fois. Sans cette attente, le 401 du démarrage vidait la liste pour de bon.
+    effect(() => {
+      if (!this.auth.isAuthenticated()) {
+        this.charge = false;
+        this.modeles.set([]);
+        return;
+      }
+      untracked(() => this.charger());
+    });
+  }
+
+  private charger(): void {
+    if (this.charge) {
+      return;
+    }
+    this.charge = true;
     this.flash.models().subscribe({
       next: (list) => this.modeles.set(list),
       error: () => {
         /* styles indisponibles : seul le français reste proposé */
+        this.charge = false;
       },
     });
   }
@@ -52,9 +76,6 @@ export class LanguesService {
     }
     return [...vues].map(([code, label]) => ({ code, label }));
   });
-
-  /** Vrai dès qu'une autre langue que le français est disponible. */
-  readonly plusieurs = computed(() => this.disponibles().length > 1);
 
   label(code: string): string {
     const c = (code || 'fr').toLowerCase();

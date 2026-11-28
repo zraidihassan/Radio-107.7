@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject
 import { ChatStateService } from '../../core/services/chat-state.service';
 import { ReportService } from '../../core/services/report.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { DroitsService } from '../../core/services/droits.service';
 import { ChatInputComponent } from './chat-input.component';
 import { MessageListComponent } from './message-list.component';
 import { SuggestionChipsComponent } from './suggestion-chips.component';
@@ -24,10 +25,16 @@ import { IconeComponent } from '../../shared/icone.component';
              écran étroit. Le bouton fermer, lui, est volontairement hors de ce
              groupe et ne rétrécit jamais : il reste visible en toutes largeurs. -->
         <div class="head-actions">
-          <button type="button" class="toggle" [class.on]="state.useRag()" (click)="state.toggleRag()"
-                  title="Utiliser la base documentaire (RAG)">RAG</button>
-          <button type="button" (click)="docsOpen.set(true)"
-                  title="Gérer la base documentaire" aria-label="Base documentaire"><woody-icone name="books" [size]="16" /></button>
+          <!-- Base documentaire : ouverte à l'administrateur partout, et sur le web
+               aux réseaux dont les documents sont indexés. Sur mobile, elle reste
+               fermée aux autres comptes (DroitsService). Masquer ne suffit pas : le
+               drapeau de la requête est forcé à faux par ChatStateService. -->
+          @if (droits.rag()) {
+            <button type="button" class="toggle" [class.on]="state.useRag()" (click)="state.toggleRag()"
+                    title="Utiliser la base documentaire (RAG)">RAG</button>
+            <button type="button" (click)="docsOpen.set(true)"
+                    title="Gérer la base documentaire" aria-label="Base documentaire"><woody-icone name="books" [size]="16" /></button>
+          }
           <button type="button" (click)="downloadReport()" [disabled]="reportLoading()"
                   title="Télécharger le rapport trafic PDF" aria-label="Rapport PDF">
             @if (reportLoading()) { <woody-icone name="hourglass" [size]="16" /> }
@@ -53,7 +60,7 @@ import { IconeComponent } from '../../shared/icone.component';
 
       <woody-chat-input [compact]="compact" [disabled]="state.isLoading()" (send)="state.send($event)" />
 
-      @if (docsOpen()) {
+      @if (docsOpen() && droits.rag()) {
         <woody-documents-panel (close)="docsOpen.set(false)" />
       }
     </div>
@@ -117,6 +124,7 @@ import { IconeComponent } from '../../shared/icone.component';
 export class ChatWindowComponent {
   protected readonly state = inject(ChatStateService);
   protected readonly theme = inject(ThemeService);
+  protected readonly droits = inject(DroitsService);
   private readonly report = inject(ReportService);
   /** Rendu « feuille mobile » : en-tête tactile, pas de déplacement. */
   @Input() compact = false;
