@@ -19,6 +19,14 @@ export interface Me {
    * choix avant tout autre écran.
    */
   perimeterChosen: boolean;
+  /**
+   * Vrai pour un compte dont le métier est l'exploitation autoroutière :
+   * administrateur, SANEF, VINCI, DIT. Renseigné par le serveur à l'inscription.
+   *
+   * <p>Facultatif : une instance dont l'API n'a pas encore été mise à jour
+   * l'omet, d'où le repli dans `estProfessionnelAutoroute`.
+   */
+  professionnelAutoroute?: boolean;
 }
 
 /** Modes de connexion réellement proposés par ce déploiement. */
@@ -47,6 +55,27 @@ export class AuthService {
   readonly me = this._me.asReadonly();
   readonly isAuthenticated = computed(() => this._me() !== null);
   readonly isAdmin = computed(() => this._me()?.admin === true);
+  /**
+   * Vrai quand le compte exerce un métier de l'autoroute, au sens où le serveur
+   * l'entend : il porte l'attribut `professionnelAutoroute`.
+   *
+   * <p>Le repli sur le périmètre ne sert qu'aux sessions ouvertes avant que le
+   * serveur ne renvoie cet attribut — il reprend alors l'ancienne règle, qui
+   * accordait les mêmes droits à l'administrateur et aux trois réseaux. Sans
+   * lui, un déploiement de l'IHM en avance sur l'API retirerait l'onglet à des
+   * comptes qui y ont droit.
+   */
+  readonly estProfessionnelAutoroute = computed(() => {
+    const me = this._me();
+    if (me === null) {
+      return false;
+    }
+    if (me.professionnelAutoroute !== undefined && me.professionnelAutoroute !== null) {
+      return me.professionnelAutoroute === true;
+    }
+    return me.admin === true
+      || ['SANEF', 'VINCI', 'DIT'].includes((me.perimeter ?? '').toUpperCase());
+  });
   /**
    * Vrai quand un compte connecté n'a pas encore choisi son réseau. L'application
    * affiche alors l'écran de choix, à la place de tout le reste : un compte sans
