@@ -1,14 +1,17 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AuthService } from './auth.service';
-import { NATIF } from '../platform';
 
 /**
- * Ce que le compte connecté a le droit d'ouvrir, selon l'endroit d'où il vient.
+ * Ce que le compte connecté a le droit d'ouvrir.
  *
  * <p>Ces règles étaient éparpillées dans les gabarits, chacune sous sa condition.
  * Elles se lisent ici d'un seul tenant, ce qui évite qu'un panneau perde sa
  * restriction au fil d'une refonte — le cas s'était déjà produit pour la bascule
  * de langue.
+ *
+ * <p>Aucune ne dépend de l'endroit d'où l'on vient : un compte garde les mêmes
+ * droits sur le web et dans l'application installée. Seul le métier, lu dans
+ * l'attribut `professionnelAutoroute` du serveur, décide.
  *
  * <p>L'IHM ne protège rien : les mêmes règles sont tenues par l'API, qui refuse de
  * toute façon les écritures d'administration à un compte client. Masquer un bouton
@@ -17,19 +20,6 @@ import { NATIF } from '../platform';
 @Injectable({ providedIn: 'root' })
 export class DroitsService {
   private readonly auth = inject(AuthService);
-
-  /** Périmètres autorisés à interroger l'assistant documentaire. */
-  private static readonly RAG_WEB = ['ADMIN', 'SANEF', 'VINCI', 'DIT'];
-
-  /**
-   * Vrai dans l'application installée sur téléphone (Capacitor), faux dans un
-   * navigateur — y compris celui d'un téléphone.
-   *
-   * <p>La distinction porte sur le mode d'exécution, non sur la taille de l'écran :
-   * un téléphone qui ouvre le site se comporte comme le web, et garde donc les
-   * droits du web.
-   */
-  readonly mobile = NATIF;
 
   /**
    * Onglet DATEX du paramétrage : source distante, identifiants SFTP, lancement
@@ -63,28 +53,15 @@ export class DroitsService {
   });
 
   /**
-   * Assistant documentaire (RAG).
+   * Assistant documentaire (RAG) : même règle que l'onglet DATEX, et pour la même
+   * raison. Les deux manipulent la base et le flux d'entrée COMMUNS à toutes les
+   * sociétés ; seul le métier de l'autoroute les exploite.
    *
-   * <p>Sur mobile, réservé à l'administrateur. Sur le web, ouvert aux quatre
-   * réseaux qui alimentent la base documentaire — VINCI, SANEF, DIT et
-   * l'administrateur. {@code AUTRES} n'y figure pas : ce périmètre regroupe des
-   * sociétés dont les documents ne sont pas indexés, et le modèle répondrait
-   * depuis la base des autres.
-   *
-   * <p>Le changement de périmètre, lui, reste possible : la règle se réévalue
-   * d'elle-même, puisqu'elle lit un signal.
+   * <p>Le mode d'exécution n'entre pas en jeu : un compte professionnel garde le
+   * RAG sur téléphone comme sur le web. La règle antérieure distinguait les deux
+   * — administrateur partout, réseaux VINCI/SANEF/DIT sur le web seulement — si
+   * bien qu'un même compte perdait la base documentaire en ouvrant l'application
+   * installée, sans qu'aucune règle métier n'explique cet écart.
    */
-  readonly rag = computed(() => {
-    const me = this.auth.me();
-    if (me === null) {
-      return false;
-    }
-    if (me.admin) {
-      return true;
-    }
-    if (this.mobile) {
-      return false;
-    }
-    return DroitsService.RAG_WEB.includes((me.perimeter ?? '').toUpperCase());
-  });
+  readonly rag = computed(() => this.auth.estProfessionnelAutoroute());
 }
