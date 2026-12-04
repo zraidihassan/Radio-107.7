@@ -46,7 +46,6 @@ describe('DroitsService', () => {
    */
   async function monter(
     champs: Partial<Me> | null = {},
-    options: { mobile?: boolean } = {},
   ): Promise<Monte> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -67,12 +66,6 @@ describe('DroitsService', () => {
     await restauration;
     http.verify();
 
-    if (options.mobile) {
-      // `NATIF` est calculé au chargement du module depuis l'URL de la page, ici
-      // `localhost:9876` — donc le web. On remplace la seule valeur qui en dérive.
-      Object.defineProperty(droits, 'mobile', { value: true, configurable: true });
-    }
-
     return { auth, droits, http };
   }
 
@@ -84,62 +77,54 @@ describe('DroitsService', () => {
     });
   });
 
-  describe('assistant documentaire, sur le web', () => {
-    for (const perimeter of ['VINCI', 'SANEF', 'DIT', 'vinci']) {
-      it(`l'ouvre au périmètre ${perimeter}`, async () => {
-        const { droits } = await monter({ perimeter });
-        expect(droits.rag()).toBeTrue();
-      });
-    }
-
-    it("l'ouvre à l'administrateur quel que soit son périmètre", async () => {
-      const { droits } = await monter({ perimeter: 'AUTRES', admin: true });
+  describe('assistant documentaire (RAG)', () => {
+    it('est ouvert au compte professionnel', async () => {
+      const { droits } = await monter({ perimeter: 'VINCI', professionnelAutoroute: true });
       expect(droits.rag()).toBeTrue();
     });
 
-    it('le ferme aux sociétés dont les documents ne sont pas indexés', async () => {
-      const { droits } = await monter({ perimeter: 'AUTRES' });
+    it("l'ouvre à l'administrateur quel que soit son périmètre", async () => {
+      const { droits } = await monter({ perimeter: 'AUTRES', admin: true, professionnelAutoroute: true });
+      expect(droits.rag()).toBeTrue();
+    });
+
+    it('le ferme aux sociétés dont le métier n’est pas l’autoroute', async () => {
+      const { droits } = await monter({ perimeter: 'AUTRES', professionnelAutoroute: false });
       expect(droits.rag()).toBeFalse();
     });
 
     it('le ferme à un compte sans périmètre', async () => {
-      const { droits } = await monter({ perimeter: '', perimeterChosen: false });
+      const { droits } = await monter({ perimeter: '', perimeterChosen: false, professionnelAutoroute: false });
+      expect(droits.rag()).toBeFalse();
+    });
+
+    it('suit l’attribut du serveur plutôt que le périmètre', async () => {
+      const { droits } = await monter({ perimeter: 'SANEF', professionnelAutoroute: false });
       expect(droits.rag()).toBeFalse();
     });
 
     it('suit un changement de périmètre sans être reconstruit', async () => {
-      const { auth, droits, http } = await monter({ perimeter: 'AUTRES' });
+      const { auth, droits, http } = await monter({ perimeter: 'AUTRES', professionnelAutoroute: false });
       expect(droits.rag()).toBeFalse();
 
       const changement = auth.setPerimeter('SANEF');
-      http.expectOne(`${base}/auth/me/perimeter`).flush(compte({ perimeter: 'SANEF' }));
+      http.expectOne(`${base}/auth/me/perimeter`).flush(compte({ perimeter: 'SANEF', professionnelAutoroute: true }));
       await changement;
 
       expect(droits.rag()).toBeTrue();
     });
-  });
 
-  describe('assistant documentaire, dans l’application installée', () => {
-    it("reste ouvert à l'administrateur", async () => {
-      const { droits } = await monter({ admin: true }, { mobile: true });
-      expect(droits.rag()).toBeTrue();
+    it('reste fermé à un compte qui n’est pas professionnel', async () => {
+      const { droits } = await monter({ perimeter: 'VINCI', professionnelAutoroute: false });
+      expect(droits.rag()).toBeFalse();
     });
-
-    for (const perimeter of ['VINCI', 'SANEF', 'DIT']) {
-      it(`se ferme au périmètre ${perimeter}, pourtant indexé sur le web`, async () => {
-        const { droits } = await monter({ perimeter }, { mobile: true });
-        expect(droits.rag()).toBeFalse();
-      });
-    }
   });
 
   describe('onglet DATEX du paramétrage', () => {
     for (const perimeter of ['VINCI', 'SANEF', 'DIT']) {
-      it(`reste ouvert au périmètre ${perimeter}, sur le web comme sur mobile`, async () => {
-        const web = await monter({ perimeter, professionnelAutoroute: true });
-        expect(web.droits.ongletDatex()).toBeTrue();
-        const mobile = await monter({ perimeter, professionnelAutoroute: true }, { mobile: true });
-        expect(mobile.droits.ongletDatex()).toBeTrue();
+      it(`reste ouvert au périmètre ${perimeter}`, async () => {
+        const { droits } = await monter({ perimeter, professionnelAutoroute: true });
+        expect(droits.ongletDatex()).toBeTrue();
       });
     }
 

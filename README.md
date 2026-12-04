@@ -18,6 +18,27 @@ capacitor.config.ts     configuration des deux plateformes
 angular.json            configuration du build
 ```
 
+## Droits des onglets
+
+Deux écrans donnent accès à des données communes à toutes les sociétés : l'onglet
+**DATEX** du paramétrage (source distante, identifiants SFTP, lancement des
+synchronisations) et l'**assistant documentaire** (RAG).
+
+Ils sont réservés aux comptes dont le métier est l'exploitation autoroutière, et
+fermés aux autres **quel que soit l'appareil** — navigateur ou application
+installée. La règle est portée par le serveur, dans l'attribut
+`professionnelAutoroute` du compte, puis lue par `core/services/droits.service.ts` :
+
+| Compte | DATEX | RAG |
+|---|---|---|
+| Administrateur, VINCI, SANEF, DIT | oui | oui |
+| Client AUTRES | non | non |
+| Compte sans périmètre | non | non |
+
+Une inscription libre-service naît avec l'attribut à faux : choisir un réseau dans
+l'écran de périmètre n'ouvre pas ces onglets. L'IHM masque les boutons, et l'API
+refuse de toute façon les appels correspondants — masquer ne protège rien.
+
 ## Prérequis
 
 | | Version |
