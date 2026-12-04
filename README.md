@@ -177,8 +177,10 @@ au moins deux semaines entre l'upload et la publication réelle. Les comptes
 #### Ce qui reste à faire côté produit
 
 - **Politique de confidentialité** : aucune page n'existe dans l'application.
-  `https://info-trafic.woody-ai.cloud/confidentialite` répond, mais c'est le
-  repli du routeur Angular — la page est vide. Il faut un vrai texte hébergé.
+  `https://info-trafic.woody-ai.cloud/confidentialite` renvoie bien 200, mais
+  sert la coquille de l'application (`<title>Radio 107.7</title>`) : le serveur
+  répond `index.html` à tout chemin. Aucun texte de politique n'existe donc, et
+  Google refusera l'URL. Il faut héberger une vraie page.
 - **Suppression de compte** : le parcours existe dans l'application
   (`features/auth/supprimer-compte.component.ts`) et satisfait Apple comme
   Google. Google exige **en plus** une URL publique de suppression, à déclarer
