@@ -1,5 +1,21 @@
 apply plugin: 'com.android.application'
 
+/**
+ * Signature de publication, lue depuis keystore.properties (non versionné).
+ *
+ * Le fichier vit à côté de ce build.gradle et n'est présent que sur la machine
+ * qui détient le keystore. En son absence — intégration continue, clone neuf,
+ * poste d'un autre développeur — la configuration release reste non signée et
+ * `assembleDebug` continue de fonctionner : un build de développement ne doit
+ * pas exiger le secret de publication.
+ */
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+def signatureDisponible = keystorePropertiesFile.exists()
+if (signatureDisponible) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
 android {
     namespace "net.woody.radio1077"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +23,10 @@ android {
         applicationId "net.woody.radio1077"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // À incrémenter à chaque envoi sur le Play Store : un versionCode déjà
+        // publié ne peut pas être réutilisé, même pour corriger un rejet.
+        versionCode 2
+        versionName "1.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +34,23 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (signatureDisponible) {
+            release {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (signatureDisponible) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
