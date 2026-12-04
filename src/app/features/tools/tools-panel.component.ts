@@ -79,8 +79,8 @@ interface LlmForm {
           <button type="button" [class.active]="tab() === 'llm'" (click)="switchTab('llm')">LLM</button>
         }
         <button type="button" [class.active]="tab() === 'voix'" (click)="switchTab('voix')">Voix</button>
-        <!-- Source distante et identifiants SFTP : réglage d'exploitation, fermé
-             aux comptes mobiles sauf à l'administrateur (DroitsService). -->
+        <!-- Source distante et identifiants SFTP : réglage d'exploitation, réservé
+             au métier de l'autoroute (DroitsService). -->
         @if (droits.ongletDatex()) {
           <button type="button" [class.active]="tab() === 'datex'" (click)="switchTab('datex')">DATEX</button>
         }

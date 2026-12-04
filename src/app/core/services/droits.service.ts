@@ -1,5 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AuthService } from './auth.service';
+import { NATIF } from '../platform';
 
 /**
  * Ce que le compte connecté a le droit d'ouvrir.
@@ -9,9 +10,9 @@ import { AuthService } from './auth.service';
  * restriction au fil d'une refonte — le cas s'était déjà produit pour la bascule
  * de langue.
  *
- * <p>Aucune ne dépend de l'endroit d'où l'on vient : un compte garde les mêmes
- * droits sur le web et dans l'application installée. Seul le métier, lu dans
- * l'attribut `professionnelAutoroute` du serveur, décide.
+ * <p>Le métier, lu dans l'attribut `professionnelAutoroute` du serveur, décide
+ * pour l'onglet DATEX. L'assistant documentaire y ajoute une seconde condition :
+ * il reste réservé à l'administrateur dans l'application installée.
  *
  * <p>L'IHM ne protège rien : les mêmes règles sont tenues par l'API, qui refuse de
  * toute façon les écritures d'administration à un compte client. Masquer un bouton
@@ -20,6 +21,7 @@ import { AuthService } from './auth.service';
 @Injectable({ providedIn: 'root' })
 export class DroitsService {
   private readonly auth = inject(AuthService);
+  private readonly mobile = NATIF;
 
   /**
    * Onglet DATEX du paramétrage : source distante, identifiants SFTP, lancement
@@ -53,15 +55,23 @@ export class DroitsService {
   });
 
   /**
-   * Assistant documentaire (RAG) : même règle que l'onglet DATEX, et pour la même
-   * raison. Les deux manipulent la base et le flux d'entrée COMMUNS à toutes les
-   * sociétés ; seul le métier de l'autoroute les exploite.
+   * Assistant documentaire (RAG).
    *
-   * <p>Le mode d'exécution n'entre pas en jeu : un compte professionnel garde le
-   * RAG sur téléphone comme sur le web. La règle antérieure distinguait les deux
-   * — administrateur partout, réseaux VINCI/SANEF/DIT sur le web seulement — si
-   * bien qu'un même compte perdait la base documentaire en ouvrant l'application
-   * installée, sans qu'aucune règle métier n'explique cet écart.
+   * <p>Dans l'application installée, réservé à l'administrateur. Sur le web,
+   * ouvert aux réseaux qui alimentent la base documentaire — VINCI, SANEF, DIT —
+   * en plus de l'administrateur. `AUTRES` n'y figure pas : ce périmètre regroupe
+   * des sociétés dont les documents ne sont pas indexés, et le modèle répondrait
+   * depuis la base des autres.
+   *
+   * <p>La restriction mobile est une décision produit, pas un effet de bord : la
+   * base commune n'est pas consultable depuis un téléphone, où l'usage est de
+   * suivre le trafic. Elle se cumule avec la règle de métier, elle ne la remplace
+   * pas.
    */
-  readonly rag = computed(() => this.auth.estProfessionnelAutoroute());
+  readonly rag = computed(() => {
+    if (!this.auth.estProfessionnelAutoroute()) {
+      return false;
+    }
+    return this.auth.isAdmin() || !this.mobile;
+  });
 }

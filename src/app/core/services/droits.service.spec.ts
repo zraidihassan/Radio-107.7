@@ -43,9 +43,14 @@ describe('DroitsService', () => {
    * <p>`restore()` est attendu : la réponse est servie aussitôt, mais le signal
    * n'est posé qu'au tour de boucle suivant. Sans l'attente, les règles se liraient
    * sur une session encore vide.
+   *
+   * <p>`mobile` simule l'application installée. Le service lit le pont Capacitor au
+   * chargement du module, donc on remplace la valeur sur l'instance : c'est la même
+   * propriété que lit la règle, sans quoi le cas testerait une copie.
    */
   async function monter(
     champs: Partial<Me> | null = {},
+    options: { mobile?: boolean } = {},
   ): Promise<Monte> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -55,6 +60,14 @@ describe('DroitsService', () => {
     const http = TestBed.inject(HttpTestingController);
     const auth = TestBed.inject(AuthService);
     const droits = TestBed.inject(DroitsService);
+
+    if (options.mobile !== undefined) {
+      Object.defineProperty(droits, 'mobile', {
+        value: options.mobile,
+        configurable: true,
+        writable: true,
+      });
+    }
 
     const restauration = auth.restore();
     const requete = http.expectOne(`${base}/auth/me`);
@@ -117,6 +130,31 @@ describe('DroitsService', () => {
     it('reste fermé à un compte qui n’est pas professionnel', async () => {
       const { droits } = await monter({ perimeter: 'VINCI', professionnelAutoroute: false });
       expect(droits.rag()).toBeFalse();
+    });
+
+    describe('dans l’application installée', () => {
+      it("reste ouvert à l'administrateur", async () => {
+        const { droits } = await monter(
+          { perimeter: 'AUTRES', admin: true, professionnelAutoroute: true },
+          { mobile: true });
+        expect(droits.rag()).toBeTrue();
+      });
+
+      for (const perimeter of ['VINCI', 'SANEF', 'DIT']) {
+        it(`se ferme au périmètre ${perimeter}, pourtant indexé sur le web`, async () => {
+          const { droits } = await monter(
+            { perimeter, professionnelAutoroute: true },
+            { mobile: true });
+          expect(droits.rag()).toBeFalse();
+        });
+      }
+
+      it('laisse l’onglet DATEX ouvert au compte professionnel', async () => {
+        const { droits } = await monter(
+          { perimeter: 'VINCI', professionnelAutoroute: true },
+          { mobile: true });
+        expect(droits.ongletDatex()).toBeTrue();
+      });
     });
   });
 
