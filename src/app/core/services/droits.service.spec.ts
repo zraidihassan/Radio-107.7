@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { DroitsService } from './droits.service';
 import { AuthService, Me } from './auth.service';
 import { environment } from '../../../environments/environment';
+import { MODE_NATIF } from '../platform';
 
 /**
  * Règles d'accès, éprouvées sur le service lui-même.
@@ -44,9 +45,10 @@ describe('DroitsService', () => {
    * n'est posé qu'au tour de boucle suivant. Sans l'attente, les règles se liraient
    * sur une session encore vide.
    *
-   * <p>`mobile` simule l'application installée. Le service lit le pont Capacitor au
-   * chargement du module, donc on remplace la valeur sur l'instance : c'est la même
-   * propriété que lit la règle, sans quoi le cas testerait une copie.
+   * <p>`mobile` simule l'application installée en fournissant `MODE_NATIF`, le même
+   * jeton que lit le service en production. Réécrire la propriété après montage
+   * aurait laissé passer une rupture du câblage : un `mobile` codé en dur à `false`
+   * satisfaisait tous les cas, puisque le test écrasait justement cette valeur.
    */
   async function monter(
     champs: Partial<Me> | null = {},
@@ -54,20 +56,18 @@ describe('DroitsService', () => {
   ): Promise<Monte> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        ...(options.mobile === undefined
+          ? []
+          : [{ provide: MODE_NATIF, useValue: options.mobile }]),
+      ],
     });
 
     const http = TestBed.inject(HttpTestingController);
     const auth = TestBed.inject(AuthService);
     const droits = TestBed.inject(DroitsService);
-
-    if (options.mobile !== undefined) {
-      Object.defineProperty(droits, 'mobile', {
-        value: options.mobile,
-        configurable: true,
-        writable: true,
-      });
-    }
 
     const restauration = auth.restore();
     const requete = http.expectOne(`${base}/auth/me`);
@@ -129,6 +129,19 @@ describe('DroitsService', () => {
 
     it('reste fermé à un compte qui n’est pas professionnel', async () => {
       const { droits } = await monter({ perimeter: 'VINCI', professionnelAutoroute: false });
+      expect(droits.rag()).toBeFalse();
+    });
+
+    it('ne s’ouvre pas à l’administrateur quand le serveur dit le métier étranger', async () => {
+      const { droits } = await monter(
+        { perimeter: 'AUTRES', admin: true, professionnelAutoroute: false });
+      expect(droits.rag()).toBeFalse();
+    });
+
+    it('ne s’ouvre pas à l’administrateur non professionnel, même dans l’application installée', async () => {
+      const { droits } = await monter(
+        { perimeter: 'AUTRES', admin: true, professionnelAutoroute: false },
+        { mobile: true });
       expect(droits.rag()).toBeFalse();
     });
 

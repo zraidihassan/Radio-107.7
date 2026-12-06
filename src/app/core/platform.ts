@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { InjectionToken } from '@angular/core';
 
 /** Ce que la règle de repli a besoin de lire de l'origine courante. */
 export type Origine = Pick<Location, 'protocol' | 'hostname' | 'port'>;
@@ -45,3 +46,16 @@ function origineCourante(): Origine | null {
 }
 
 export const NATIF = detecterNatif();
+
+/**
+ * Le mode d'exécution, rendu injectable.
+ *
+ * <p>Les règles de droits le lisent au lieu d'importer `NATIF` directement : c'est
+ * ce qui permet à un test de simuler l'application installée en fournissant cette
+ * valeur, par le même chemin que la production, plutôt qu'en réécrivant une
+ * propriété du service après coup.
+ */
+export const MODE_NATIF = new InjectionToken<boolean>('MODE_NATIF', {
+  providedIn: 'root',
+  factory: () => NATIF,
+});

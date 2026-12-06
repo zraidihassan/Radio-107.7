@@ -1,6 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AuthService } from './auth.service';
-import { NATIF } from '../platform';
+import { MODE_NATIF } from '../platform';
 
 /**
  * Ce que le compte connecté a le droit d'ouvrir.
@@ -21,7 +21,7 @@ import { NATIF } from '../platform';
 @Injectable({ providedIn: 'root' })
 export class DroitsService {
   private readonly auth = inject(AuthService);
-  private readonly mobile = NATIF;
+  private readonly mobile = inject(MODE_NATIF);
 
   /**
    * Onglet DATEX du paramétrage : source distante, identifiants SFTP, lancement
