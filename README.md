@@ -24,16 +24,21 @@ Deux écrans donnent accès à des données communes à toutes les sociétés : 
 **DATEX** du paramétrage (source distante, identifiants SFTP, lancement des
 synchronisations) et l'**assistant documentaire** (RAG).
 
-Ils sont réservés aux comptes dont le métier est l'exploitation autoroutière, et
-fermés aux autres **quel que soit l'appareil** — navigateur ou application
-installée. La règle est portée par le serveur, dans l'attribut
-`professionnelAutoroute` du compte, puis lue par `core/services/droits.service.ts` :
+L'onglet DATEX est réservé aux comptes dont le métier est l'exploitation
+autoroutière, et fermé aux autres **quel que soit l'appareil** — navigateur ou
+application installée. La règle est portée par le serveur, dans l'attribut
+`professionnelAutoroute` du compte, puis lue par `core/services/droits.service.ts`.
 
-| Compte | DATEX | RAG |
-|---|---|---|
-| Administrateur, VINCI, SANEF, DIT | oui | oui |
-| Client AUTRES | non | non |
-| Compte sans périmètre | non | non |
+L'assistant documentaire ajoute une seconde condition : **dans l'application
+installée, il reste réservé à l'administrateur**. La base commune n'est pas
+consultable depuis un téléphone, où l'usage est de suivre le trafic.
+
+| Compte | DATEX (partout) | RAG sur le web | RAG dans l'application |
+|---|---|---|---|
+| Administrateur | oui | oui | oui |
+| VINCI, SANEF, DIT | oui | oui | non |
+| Client AUTRES | non | non | non |
+| Compte sans périmètre | non | non | non |
 
 Une inscription libre-service naît avec l'attribut à faux : choisir un réseau dans
 l'écran de périmètre n'ouvre pas ces onglets. L'IHM masque les boutons, et l'API

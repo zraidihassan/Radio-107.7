@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { DroitsService } from './droits.service';
 import { AuthService, Me } from './auth.service';
 import { environment } from '../../../environments/environment';
+import { MODE_NATIF } from '../platform';
 
 /**
  * Règles d'accès, éprouvées sur le service lui-même.
@@ -43,13 +44,25 @@ describe('DroitsService', () => {
    * <p>`restore()` est attendu : la réponse est servie aussitôt, mais le signal
    * n'est posé qu'au tour de boucle suivant. Sans l'attente, les règles se liraient
    * sur une session encore vide.
+   *
+   * <p>`mobile` simule l'application installée en fournissant `MODE_NATIF`, le même
+   * jeton que lit le service en production. Réécrire la propriété après montage
+   * aurait laissé passer une rupture du câblage : un `mobile` codé en dur à `false`
+   * satisfaisait tous les cas, puisque le test écrasait justement cette valeur.
    */
   async function monter(
     champs: Partial<Me> | null = {},
+    options: { mobile?: boolean } = {},
   ): Promise<Monte> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        ...(options.mobile === undefined
+          ? []
+          : [{ provide: MODE_NATIF, useValue: options.mobile }]),
+      ],
     });
 
     const http = TestBed.inject(HttpTestingController);
@@ -117,6 +130,44 @@ describe('DroitsService', () => {
     it('reste fermé à un compte qui n’est pas professionnel', async () => {
       const { droits } = await monter({ perimeter: 'VINCI', professionnelAutoroute: false });
       expect(droits.rag()).toBeFalse();
+    });
+
+    it('ne s’ouvre pas à l’administrateur quand le serveur dit le métier étranger', async () => {
+      const { droits } = await monter(
+        { perimeter: 'AUTRES', admin: true, professionnelAutoroute: false });
+      expect(droits.rag()).toBeFalse();
+    });
+
+    it('ne s’ouvre pas à l’administrateur non professionnel, même dans l’application installée', async () => {
+      const { droits } = await monter(
+        { perimeter: 'AUTRES', admin: true, professionnelAutoroute: false },
+        { mobile: true });
+      expect(droits.rag()).toBeFalse();
+    });
+
+    describe('dans l’application installée', () => {
+      it("reste ouvert à l'administrateur", async () => {
+        const { droits } = await monter(
+          { perimeter: 'AUTRES', admin: true, professionnelAutoroute: true },
+          { mobile: true });
+        expect(droits.rag()).toBeTrue();
+      });
+
+      for (const perimeter of ['VINCI', 'SANEF', 'DIT']) {
+        it(`se ferme au périmètre ${perimeter}, pourtant indexé sur le web`, async () => {
+          const { droits } = await monter(
+            { perimeter, professionnelAutoroute: true },
+            { mobile: true });
+          expect(droits.rag()).toBeFalse();
+        });
+      }
+
+      it('laisse l’onglet DATEX ouvert au compte professionnel', async () => {
+        const { droits } = await monter(
+          { perimeter: 'VINCI', professionnelAutoroute: true },
+          { mobile: true });
+        expect(droits.ongletDatex()).toBeTrue();
+      });
     });
   });
 

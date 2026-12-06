@@ -26,9 +26,10 @@ import { IconeComponent } from '../../shared/icone.component';
              groupe et ne rétrécit jamais : il reste visible en toutes largeurs. -->
         <div class="head-actions">
           <!-- Base documentaire : ouverte à l'administrateur partout, et sur le web
-               aux réseaux dont les documents sont indexés. Sur mobile, elle reste
-               fermée aux autres comptes (DroitsService). Masquer ne suffit pas : le
-               drapeau de la requête est forcé à faux par ChatStateService. -->
+               aux réseaux dont les documents sont indexés. Dans l'application
+               installée, elle reste fermée aux autres comptes (DroitsService).
+               Masquer ne suffit pas : le drapeau de la requête est forcé à faux
+               par ChatStateService. -->
           @if (droits.rag()) {
             <button type="button" class="toggle" [class.on]="state.useRag()" (click)="state.toggleRag()"
                     title="Utiliser la base documentaire (RAG)">RAG</button>
