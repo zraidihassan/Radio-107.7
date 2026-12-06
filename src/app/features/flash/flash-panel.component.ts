@@ -17,7 +17,7 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
 
 /**
  * Panneau « flash info radio » :
- *   1. POST /api/v1/flash  -> génère le flash (texte + audio)
+ *   1. POST /api/v1/flash/stream  -> génère le flash, jalons publiés au fil de l'eau
  *   2. lit l'audio via <audio src="/api/v1/flash/{id}/audio"> (lancé après le clic)
  *   3. POST /api/v1/flash/{id}/broadcast  -> acquitte la diffusion
  */
@@ -105,6 +105,10 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
         }
       </div>
 
+      @if (loading() && etape(); as e) {
+        <p class="etape" role="status">{{ e }}</p>
+      }
+
       @if (error(); as e) {
         <p class="err">{{ e }}</p>
       }
@@ -163,6 +167,7 @@ import { FlashTextComponent } from '../../shared/flash-text.component';
       .text { line-height: 1.9; }
       audio { width: 100%; margin: 8px 0; }
       .err { color: var(--woody-error); }
+      .etape { margin: 10px 0 0; color: var(--woody-muted); font-size: 0.85rem; }
     `,
   ],
 })
@@ -207,6 +212,8 @@ export class FlashPanelComponent implements OnInit {
     () => !this.auth.isAdmin() && !this.quota.disponible());
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
+  /** Jalon en cours, publié par le serveur pendant la génération. */
+  readonly etape = signal<string | null>(null);
 
   readonly models = signal<FlashModel[]>([]);
   readonly selectedModel = signal<string>('');
@@ -269,6 +276,7 @@ export class FlashPanelComponent implements OnInit {
     }
     this.loading.set(true);
     this.error.set(null);
+    this.etape.set(null);
     // Place réservée AVANT l'appel, et de façon synchrone : c'est ce qui empêche
     // deux générations parties en parallèle de consommer la même dernière place.
     // Réservée après la vérification ci-dessus, sans quoi elle serait toujours
@@ -281,29 +289,51 @@ export class FlashPanelComponent implements OnInit {
     }
     const text = this.customText().trim();
 
+    // Génération en flux : le serveur publie ses jalons au fil de l'eau. Le premier
+    // part en quelques millisecondes, ce qui empêche un proxy de couper une connexion
+    // restée muette trop longtemps — la cause exacte des échecs constatés derrière
+    // InstaBox, où le flash était produit mais la réponse perdue.
     this.flashService
-      .generate({
+      .generateStream({
         text: text || undefined,
         maxEvents: this.maxEvents(),
         model: this.selectedModel() || undefined,
         mode: this.mode(),
       })
       .subscribe({
-      next: (f) => {
-        this.flash.set(f);
-        this.loading.set(false);
-        // Lecture immédiate : on est dans le geste utilisateur (clic), donc play() est autorisé.
-        queueMicrotask(() => this.play());
-      },
-      error: (e) => {
-        // La place est rendue : un échec réseau ne doit pas coûter un flash.
-        if (!this.auth.isAdmin()) {
-          this.quota.annuler();
-        }
-        this.error.set(e?.error?.detail ?? 'Échec de la génération du flash');
-        this.loading.set(false);
-      },
-    });
+        next: (evenement) => {
+          switch (evenement.kind) {
+            case 'etape':
+              this.etape.set(evenement.libelle);
+              break;
+            case 'flash':
+              this.flash.set(evenement.flash);
+              this.etape.set(null);
+              this.loading.set(false);
+              // Lecture immédiate : on est dans le geste utilisateur (clic), donc play() est autorisé.
+              queueMicrotask(() => this.play());
+              break;
+            case 'erreur':
+              // Le corps du flux a déjà commencé : l'échec arrive ici, pas en code HTTP.
+              this.error.set(evenement.message);
+              this.etape.set(null);
+              this.loading.set(false);
+              if (!this.auth.isAdmin()) {
+                this.quota.annuler();
+              }
+              break;
+          }
+        },
+        error: (e) => {
+          // La place est rendue : un échec réseau ne doit pas coûter un flash.
+          if (!this.auth.isAdmin()) {
+            this.quota.annuler();
+          }
+          this.error.set(e?.message ?? 'Échec de la génération du flash');
+          this.etape.set(null);
+          this.loading.set(false);
+        },
+      });
   }
 
   play(): void {

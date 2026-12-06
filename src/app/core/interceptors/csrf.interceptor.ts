@@ -1,5 +1,6 @@
 import { HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { tap } from 'rxjs';
+import { lireJetonCsrf, memoriserJetonCsrf } from './csrf-token';
 
 /**
  * Joint le jeton anti-CSRF aux écritures, pour les appels inter-origines.
@@ -17,16 +18,16 @@ import { tap } from 'rxjs';
  * en CORS. On le mémorise ici et on le rejoue. Le cookie reste utilisé quand il est
  * lisible — c'est le cas en navigateur — car ce jeton est alors le même.
  */
-let jetonCourant: string | null = null;
 
 /** Écritures seules : une lecture n'a pas à porter de jeton, et l'envoyer l'exposerait. */
 const METHODES_PROTEGEES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export const csrfInterceptor: HttpInterceptorFn = (req, next) => {
   const ecriture = METHODES_PROTEGEES.has(req.method);
+  const jeton = lireJetonCsrf();
 
-  const sortante = ecriture && jetonCourant && !req.headers.has('X-XSRF-TOKEN')
-    ? req.clone({ headers: req.headers.set('X-XSRF-TOKEN', jetonCourant) })
+  const sortante = ecriture && jeton && !req.headers.has('X-XSRF-TOKEN')
+    ? req.clone({ headers: req.headers.set('X-XSRF-TOKEN', jeton) })
     : req;
 
   return next(sortante).pipe(
@@ -35,10 +36,7 @@ export const csrfInterceptor: HttpInterceptorFn = (req, next) => {
         // Le serveur en émet un nouveau à chaque réponse : on suit sa valeur plutôt que
         // de garder la première, sinon un jeton régénéré rendrait toute écriture suivante
         // refusée en 403.
-        const recu = evt.headers.get('X-XSRF-TOKEN');
-        if (recu) {
-          jetonCourant = recu;
-        }
+        memoriserJetonCsrf(evt.headers.get('X-XSRF-TOKEN'));
       }
     }));
 };
