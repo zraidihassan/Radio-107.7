@@ -39,3 +39,9 @@ export interface FlashModel {
   /** Voix déclarée par le style ; absente = voix configurée dans l'onglet « Voix ». */
   voice?: string;
 }
+
+/** Événement du flux de génération, tel que le serveur l'émet (NDJSON, une ligne chacun). */
+export type FlashStreamEvent =
+  | { kind: 'etape'; libelle: string }
+  | { kind: 'flash'; flash: Flash }
+  | { kind: 'erreur'; message: string };
