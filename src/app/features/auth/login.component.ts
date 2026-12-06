@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
+import { APP_VERSION } from '../../../environments/version';
 
 /**
  * Écran de connexion et d'inscription. Seul élément affiché tant que la session
@@ -97,6 +98,8 @@ import { AuthService } from '../../core/services/auth.service';
             </button>
           }
         }
+
+        <p class="version">v{{ version }}</p>
       </form>
     </div>
   `,
@@ -130,6 +133,7 @@ import { AuthService } from '../../core/services/auth.service';
     .err { margin: 10px 0 0; color: #fca5a5; font-size: 13px; }
     .bascule { margin: 14px 0 0; color: #8fa3c7; font-size: 13px; text-align: center; }
     .bascule a { color: #7fb0ff; }
+    .version { margin: 18px 0 0; text-align: center; color: #64748b; font-size: 12px; }
 
     /* Téléphone : 100dvh et non 100vh — la barre d'URL rognerait la carte. La
        saisie passe à 16 px, faute de quoi iOS zoome sur le champ au focus et
@@ -145,6 +149,7 @@ import { AuthService } from '../../core/services/auth.service';
 export class LoginComponent implements OnInit {
   private readonly auth = inject(AuthService);
 
+  protected readonly version = APP_VERSION;
   protected username = '';
   protected password = '';
   protected email = '';

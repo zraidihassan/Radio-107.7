@@ -20,6 +20,7 @@ import { AuthService } from './core/services/auth.service';
 import { LoginComponent } from './features/auth/login.component';
 import { PerimetreComponent } from './features/auth/perimetre.component';
 import { SupprimerCompteComponent } from './features/auth/supprimer-compte.component';
+import { APP_VERSION } from '../environments/version';
 
 @Component({
   selector: 'woody-root',
@@ -104,6 +105,7 @@ import { SupprimerCompteComponent } from './features/auth/supprimer-compte.compo
     <main class="demo">
       <h1>Radio 107.7</h1>
       <p>Assistant d'information trafic. Cliquez sur la bulle en bas à droite pour discuter avec l'assistant.</p>
+      <p class="version">v{{ version }}</p>
       <woody-sync-status (open)="toolsOpen.set(true)" />
       <woody-flash-panel />
       <woody-flash-queue />
@@ -138,6 +140,7 @@ import { SupprimerCompteComponent } from './features/auth/supprimer-compte.compo
       .demo { max-width: 720px; margin: 12vh auto; padding: 0 24px; text-align: center; }
       .demo h1 { font-size: 2.4rem; color: var(--woody-accent); margin-bottom: 8px; }
       .demo p { color: var(--woody-muted); line-height: 1.6; }
+      .demo .version { margin-top: 20px; font-size: 12px; opacity: .65; }
       .corner-btn {
         position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); z-index: 40;
         width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer;
@@ -195,6 +198,7 @@ import { SupprimerCompteComponent } from './features/auth/supprimer-compte.compo
   ],
 })
 export class AppComponent {
+  protected readonly version = APP_VERSION;
   protected readonly auth = inject(AuthService);
   protected readonly langues = inject(LanguesService);
   protected readonly droits = inject(DroitsService);
