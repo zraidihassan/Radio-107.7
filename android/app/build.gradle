@@ -25,8 +25,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // À incrémenter à chaque envoi sur le Play Store : un versionCode déjà
         // publié ne peut pas être réutilisé, même pour corriger un rejet.
-        versionCode 2
-        versionName "1.1.0"
+        versionCode 3
+        versionName "1.1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
