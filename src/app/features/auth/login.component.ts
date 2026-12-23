@@ -30,7 +30,8 @@ import { APP_VERSION } from '../../../environments/version';
         </p>
 
         <label for="u">Identifiant</label>
-        <input id="u" name="username" [(ngModel)]="username" autocomplete="username" required />
+        <input id="u" name="username" [(ngModel)]="username" autocomplete="username"
+               autocapitalize="none" autocorrect="off" spellcheck="false" required />
 
         <!-- Les deux parcours ne mènent pas au même endroit : un titulaire de compte
              entre et travaille ; une inscription crée un compte, puis choisit son

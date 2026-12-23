@@ -127,7 +127,15 @@ export class SyncStatusComponent implements OnInit, OnDestroy {
   });
 
   private timer?: ReturnType<typeof setInterval>;
-  private static readonly POLL_MS = 20000;
+
+  /**
+   * Cadence du sondage. Elle était de vingt secondes, soit 4 300 requêtes par jour et
+   * par écran ouvert, pour un indicateur dont l'information change au mieux à la
+   * cadence de la synchro elle-même (une minute, souvent beaucoup plus). Chacune de ces
+   * requêtes lit la configuration en base : un écran oublié allumé suffisait à empêcher
+   * la base de s'endormir.
+   */
+  private static readonly POLL_MS = 60000;
 
   private horloge?: ReturnType<typeof setInterval>;
 
@@ -135,16 +143,34 @@ export class SyncStatusComponent implements OnInit, OnDestroy {
     this.refresh();
     this.timer = setInterval(() => this.refresh(), SyncStatusComponent.POLL_MS);
     // L'âge se rafraîchit indépendamment de l'appel réseau : un « il y a 2 min » figé
-    // pendant vingt secondes est faux, et c'est justement ce chiffre qu'on regarde.
+    // pendant une minute est faux, et c'est justement ce chiffre qu'on regarde.
     this.horloge = setInterval(() => this.maintenant.set(Date.now()), 1000);
+    document.addEventListener('visibilitychange', this.auRetour);
   }
 
   ngOnDestroy(): void {
     clearInterval(this.timer);
     clearInterval(this.horloge);
+    document.removeEventListener('visibilitychange', this.auRetour);
   }
 
+  /**
+   * Retour sur l'écran : on rafraîchit tout de suite. Sans cela, suspendre le sondage
+   * ferait lire un état vieux d'une minute au moment précis où quelqu'un revient le
+   * consulter — le défaut serait pire que l'économie. Sur un téléphone c'est le cas
+   * courant : l'application passe en arrière-plan, puis on la rouvre.
+   */
+  private readonly auRetour = (): void => {
+    if (document.visibilityState === 'visible') {
+      this.refresh();
+    }
+  };
+
   private refresh(): void {
+    // Écran caché : personne ne lit l'indicateur. Le sondage ne réveillerait que la base.
+    if (document.visibilityState === 'hidden') {
+      return;
+    }
     this.sync.getConfig().subscribe({
       next: (c) => this.cfg.set(c),
       error: () => { /* backend indisponible : on garde le dernier état connu */ },

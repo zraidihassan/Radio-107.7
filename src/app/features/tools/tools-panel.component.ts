@@ -351,6 +351,14 @@ interface LlmForm {
             </label>
           </div>
 
+          @if (cadenceCourte()) {
+            <p class="note avert">
+              Cadence courte ({{ f().pollSeconds }} s) : la base de données ne s'endort jamais
+              et son quota s'épuise. Un flux DATEX ne change pas toutes les minutes —
+              15 min à 2 h suffisent hors démonstration.
+            </p>
+          }
+
           @if (isHttp()) {
             <p class="note">
               Flux HTTP : <code>index.txt</code> (séquence courante), <code>content.xml</code> (snapshot complet)
@@ -552,6 +560,8 @@ interface LlmForm {
         font-size: 0.85rem; padding: 2px 0; }
       label.rb input { width: auto; }
       .note { font-size: 0.75rem; color: var(--woody-muted); margin: 12px 0 0; line-height: 1.5; }
+      /* Avertissement, pas un refus : la valeur reste acceptée. */
+      .note.avert { color: #b45309; }
       .preview { width: 100%; margin-top: 10px; }
       .preview.vide { display: none; }
       .note code { background: var(--woody-surface); padding: 1px 5px; border-radius: 4px; }
@@ -637,6 +647,16 @@ export class ToolsPanelComponent implements OnInit, OnDestroy {
     flashIcons: true,
   });
   readonly isHttp = computed(() => this.f().sourceType === 'HTTP');
+
+  /**
+   * Cadence sous dix minutes : elle réveille la base plus souvent qu'un flux DATEX ne
+   * change, et c'est ce qui épuise le quota de l'instance de démonstration. La valeur
+   * reste acceptée — c'est le choix de l'exploitant, il doit juste en connaître le prix.
+   */
+  readonly cadenceCourte = computed(() => {
+    const p = this.f().pollSeconds;
+    return p > 0 && p < 600;
+  });
 
   /**
    * Périmètre inscrit dans la configuration partagée (société, zone, interrupteur).
