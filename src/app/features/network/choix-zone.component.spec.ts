@@ -35,7 +35,7 @@ describe('ChoixZoneComponent', () => {
    */
   async function monter(
     perimetre: string,
-    options: { liste?: ConcessionZone[]; zone?: string | null } = {},
+    options: { liste?: ConcessionZone[]; zone?: string | null; filtreMode?: Me['filtreMode']; rayonKm?: number } = {},
   ): Promise<ComponentFixture<ChoixZoneComponent>> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -47,6 +47,8 @@ describe('ChoixZoneComponent', () => {
     http.expectOne(`${base}/auth/me`).flush(compte({
       perimeter: perimetre,
       zone: options.zone ?? null,
+      filtreMode: options.filtreMode,
+      rayonKm: options.rayonKm,
     }));
     await restauration;
 
@@ -64,6 +66,13 @@ describe('ChoixZoneComponent', () => {
 
   const selection = (fixture: ComponentFixture<ChoixZoneComponent>): HTMLSelectElement =>
     fixture.nativeElement.querySelector('select') as HTMLSelectElement;
+
+  const rayon = (fixture: ComponentFixture<ChoixZoneComponent>, km: number): HTMLButtonElement =>
+    (Array.from(fixture.nativeElement.querySelectorAll('.rayons button')) as HTMLButtonElement[])
+      .find((b) => (b.textContent ?? '').trim() === `${km} km`)!;
+
+  const mode = (fixture: ComponentFixture<ChoixZoneComponent>, valeur: string): HTMLInputElement =>
+    fixture.nativeElement.querySelector(`input[value="${valeur}"]`) as HTMLInputElement;
 
   const bouton = (fixture: ComponentFixture<ChoixZoneComponent>, texte: string): HTMLButtonElement =>
     (Array.from(fixture.nativeElement.querySelectorAll('.foot button')) as HTMLButtonElement[])
@@ -179,9 +188,11 @@ describe('ChoixZoneComponent', () => {
     fixture.componentInstance.choisi.subscribe((z) => retenues.push(z));
 
     bouton(fixture, 'Enregistrer').click();
-    http.expectOne(`${base}/auth/me/zone`).flush(compte({ zone: null }));
     await fixture.whenStable();
 
+    // Rien n'a changé : aucun aller-retour inutile, et l'appelant est prévenu.
+    http.expectNone(`${base}/auth/me/zone`);
+    http.expectNone(`${base}/auth/me/filtre`);
     expect(retenues).toEqual([null]);
   });
 
@@ -212,6 +223,11 @@ describe('ChoixZoneComponent', () => {
     let ferme = false;
     fixture.componentInstance.close.subscribe(() => (ferme = true));
 
+    const select = selection(fixture);
+    select.value = 'ASF';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
     bouton(fixture, 'Enregistrer').click();
     http.expectOne(`${base}/auth/me/zone`).flush(
       { detail: 'refus' }, { status: 500, statusText: 'Server Error' });
@@ -220,6 +236,39 @@ describe('ChoixZoneComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.err').textContent).toContain('Réessayez');
     expect(ferme).toBeFalse();
+  });
+
+  it('enregistre le rayon autour de la position', async () => {
+    const fixture = await monter('VINCI');
+
+    mode(fixture, 'position').dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    rayon(fixture, 15).click();
+    fixture.detectChanges();
+    bouton(fixture, 'Enregistrer').click();
+
+    const requete = http.expectOne(`${base}/auth/me/filtre`);
+    expect(requete.request.method).toBe('PUT');
+    expect(requete.request.body).toEqual({ mode: 'POSITION', rayonKm: 15 });
+    requete.flush(compte({ filtreMode: 'POSITION', rayonKm: 15 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.err')).toBeNull();
+  });
+
+  it('cache la zone quand le compte filtre par position', async () => {
+    const fixture = await monter('VINCI', { filtreMode: 'POSITION', rayonKm: 20 });
+
+    expect(mode(fixture, 'position').checked).toBeTrue();
+    expect(selection(fixture)).toBeNull();
+    expect(rayon(fixture, 20).classList).toContain('actif');
+  });
+
+  it('retrouve le rayon mémorisé, même hors des valeurs courantes', async () => {
+    const fixture = await monter('VINCI', { filtreMode: 'POSITION', rayonKm: 35 });
+
+    expect(rayon(fixture, 35).classList).toContain('actif');
   });
 });
 

@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
+import { PositionService } from './position.service';
 import { Flash, FlashModel, FlashRequest, FlashStreamEvent } from '../models/flash.models';
 import { lireJetonCsrf } from '../interceptors/csrf-token';
 
@@ -11,6 +12,7 @@ import { lireJetonCsrf } from '../interceptors/csrf-token';
 export class FlashService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly position = inject(PositionService);
   private readonly base = environment.apiBaseUrl;
 
   /**
@@ -41,11 +43,21 @@ export class FlashService {
             entetes['X-XSRF-TOKEN'] = jeton;
           }
 
+          // La position n'est demandée qu'en mode rayon : hors de ce mode, aucun
+          // point de suspension, et la requête part dans le même tour.
+          let demande = request;
+          if (this.auth.me()?.filtreMode === 'POSITION') {
+            const p = await this.position.actuelle();
+            if (p) {
+              demande = { ...request, lat: p.lat, lon: p.lon };
+            }
+          }
+          const corpsDemande = JSON.stringify(demande);
           const reponse = await fetch(`${this.base}/flash/stream`, {
             method: 'POST',
             credentials: 'include',
             headers: entetes,
-            body: JSON.stringify(request),
+            body: corpsDemande,
             signal: controleur.signal,
           });
 

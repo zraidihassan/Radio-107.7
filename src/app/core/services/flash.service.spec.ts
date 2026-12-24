@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { FlashService } from './flash.service';
+import { AuthService } from './auth.service';
 import { environment } from '../../../environments/environment';
 import { memoriserJetonCsrf } from '../interceptors/csrf-token';
 
@@ -49,6 +50,29 @@ describe('FlashService — flux de génération', () => {
     return { evenements, erreur };
   }
 
+  /** Ouvre une session dont le filtre du compte est celui donné. */
+  async function session(filtreMode: 'ZONE' | 'POSITION'): Promise<void> {
+    const http = TestBed.inject(HttpTestingController);
+    const restauration = TestBed.inject(AuthService).restore();
+    http.expectOne(`${base}/auth/me`).flush({
+      username: 'demo', role: 'CLIENT', perimeter: 'DIT', zone: null,
+      lang: 'fr', admin: false, perimeterChosen: true, filtreMode, rayonKm: 10,
+    });
+    await restauration;
+  }
+
+  /** Geoposition simulée ; `refus` reproduit un utilisateur qui dit non. */
+  function geolocalisation(refus = false): void {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok: PositionCallback, ko: PositionErrorCallback) =>
+          refus ? ko({} as GeolocationPositionError)
+               : ok({ coords: { latitude: 45.5, longitude: 4.3 } } as GeolocationPosition),
+      },
+    });
+  }
+
   beforeEach(() => {
     fetchInitial = globalThis.fetch;
     TestBed.configureTestingModule({
@@ -59,6 +83,38 @@ describe('FlashService — flux de génération', () => {
 
   afterEach(() => {
     globalThis.fetch = fetchInitial;
+  });
+
+  it('n’envoie pas de position quand le compte filtre par zone', async () => {
+    await session('ZONE');
+    const espion = espionnerFetch(() => flux([]));
+
+    await derouler();
+
+    const options = espion.calls.mostRecent().args[1] as RequestInit;
+    expect(JSON.parse(options.body as string)).toEqual({});
+  });
+
+  it('joint la position au flash quand le compte filtre par rayon', async () => {
+    await session('POSITION');
+    geolocalisation();
+    const espion = espionnerFetch(() => flux([]));
+
+    await derouler();
+
+    const options = espion.calls.mostRecent().args[1] as RequestInit;
+    expect(JSON.parse(options.body as string)).toEqual({ lat: 45.5, lon: 4.3 });
+  });
+
+  it('produit le flash sans position quand elle est refusée', async () => {
+    await session('POSITION');
+    geolocalisation(true);
+    const espion = espionnerFetch(() => flux([]));
+
+    await derouler();
+
+    const options = espion.calls.mostRecent().args[1] as RequestInit;
+    expect(JSON.parse(options.body as string)).toEqual({});
   });
 
   it('vise la route en flux', async () => {

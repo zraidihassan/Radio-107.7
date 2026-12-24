@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
-import { AuthService } from '../../core/services/auth.service';
+import { AuthService, FiltreMode } from '../../core/services/auth.service';
 import { NetworkService } from '../../core/services/network.service';
 import { ConcessionZone } from '../../core/models/network.models';
 import { IconeComponent } from '../../shared/icone.component';
@@ -34,23 +34,52 @@ import { IconeComponent } from '../../shared/icone.component';
 
       <div class="body">
         <p class="hint">
-          Les flashs et la recherche sont restreints à cette zone. Choisissez
-          « tout le réseau » pour suivre l'intégralité de votre périmètre.
+          Les flashs et la recherche sont restreints à ce périmètre. Choisissez
+          « tout le réseau » pour suivre l'intégralité de votre zone.
         </p>
 
-        <label class="full">Zone
-          <select [value]="selection()" (change)="selection.set($any($event.target).value)">
-            <option value="">— tout le réseau —</option>
-            @for (z of zones(); track z) {
-              <option [value]="z" [selected]="z === selection()">{{ z }}</option>
-            }
-          </select>
-        </label>
+        <fieldset class="mode">
+          <legend>Filtre</legend>
+          <label>
+            <input type="radio" name="mode" value="zone"
+                   [checked]="mode() === 'ZONE'" (change)="mode.set('ZONE')" />
+            Ma zone de diffusion
+          </label>
+          <label>
+            <input type="radio" name="mode" value="position"
+                   [checked]="mode() === 'POSITION'" (change)="mode.set('POSITION')" />
+            Autour de ma position
+          </label>
+        </fieldset>
 
-        @if (!zones().length) {
+        @if (mode() === 'ZONE') {
+          <label class="full">Zone
+            <select [value]="selection()" (change)="selection.set($any($event.target).value)">
+              <option value="">— tout le réseau —</option>
+              @for (z of zones(); track z) {
+                <option [value]="z" [selected]="z === selection()">{{ z }}</option>
+              }
+            </select>
+          </label>
+
+          @if (!zones().length) {
+            <p class="hint">
+              Aucune zone n'est définie pour votre réseau. « Tout le réseau » reste
+              le choix par défaut.
+            </p>
+          }
+        } @else {
+          <div class="full">Rayon
+            <div class="rayons">
+              @for (km of rayons(); track km) {
+                <button type="button" class="puce" [class.actif]="km === rayon()"
+                        (click)="rayon.set(km)">{{ km }} km</button>
+              }
+            </div>
+          </div>
           <p class="hint">
-            Aucune zone n'est définie pour votre réseau. « Tout le réseau » reste
-            le choix par défaut.
+            Votre position est demandée à chaque flash, puis oubliée. Refusez-la et
+            le filtre repasse sur votre zone le temps de ce flash.
           </p>
         }
 
@@ -82,6 +111,17 @@ import { IconeComponent } from '../../shared/icone.component';
     .body { padding: 16px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
     .hint { margin: 0; font-size: 13px; color: var(--woody-muted); line-height: 1.5; }
     .full { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .mode { border: 1px solid var(--woody-border); border-radius: 8px; padding: 10px 12px;
+            margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+    .mode legend { padding: 0 4px; font-size: 13px; color: var(--woody-muted); }
+    .mode label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .mode input { accent-color: var(--woody-accent); margin: 0; }
+    .rayons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .puce { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--woody-border);
+            background: var(--woody-surface); color: var(--woody-text); font-size: 14px;
+            cursor: pointer; }
+    .puce.actif { background: var(--woody-accent); border-color: var(--woody-accent); color: #fff;
+                  font-weight: 600; }
     select { padding: 9px 10px; border-radius: 7px; border: 1px solid var(--woody-border);
              background: var(--woody-surface); color: var(--woody-text); font-size: 14px; }
     .err { margin: 0; color: var(--woody-error); font-size: 13px; }
@@ -109,8 +149,18 @@ export class ChoixZoneComponent {
   protected readonly busy = signal(false);
   protected readonly erreur = signal('');
   protected readonly selection = signal<string>(this.auth.me()?.zone ?? '');
+  protected readonly mode = signal<FiltreMode>(this.auth.me()?.filtreMode ?? 'ZONE');
+  protected readonly rayon = signal<number>(this.auth.me()?.rayonKm ?? RAYON_DEFAUT);
 
   private readonly toutes = signal<ConcessionZone[]>([]);
+
+  /**
+   * Rayons proposés, en kilomètres. Un rayon venu du serveur mais absent de la
+   * liste y est ajouté : sinon le choix mémorisé s'afficherait sans être
+   * sélectionnable.
+   */
+  protected readonly rayons = computed(() =>
+    [...new Set([...RAYONS, this.rayon()])].sort((a, b) => a - b));
 
   /**
    * Zones du périmètre du compte, par nom.
@@ -149,9 +199,17 @@ export class ChoixZoneComponent {
     }
     this.busy.set(true);
     this.erreur.set('');
+    const avant = this.auth.me();
     const zone = this.selection() || null;
+    const mode = this.mode();
+    const rayon = this.rayon();
     try {
-      await this.auth.setZone(zone);
+      if (zone !== (avant?.zone ?? null)) {
+        await this.auth.setZone(zone);
+      }
+      if (mode !== (avant?.filtreMode ?? 'ZONE') || rayon !== (avant?.rayonKm ?? RAYON_DEFAUT)) {
+        await this.auth.setFiltre(mode, rayon);
+      }
       this.choisi.emit(zone);
     } catch {
       this.erreur.set('Enregistrement impossible pour le moment. Réessayez.');
@@ -160,6 +218,12 @@ export class ChoixZoneComponent {
     }
   }
 }
+
+/** Rayons proposés au choix, en kilomètres. */
+const RAYONS = [5, 10, 15, 20];
+
+/** Rayon retenu quand le compte n'a jamais réglé le sien — même défaut que le serveur. */
+const RAYON_DEFAUT = 10;
 
 /** Réseau ou périmètre ramené à sa forme comparable : majuscules, sans espaces. */
 function normaliser(valeur: string | null | undefined): string {

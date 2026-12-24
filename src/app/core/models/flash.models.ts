@@ -28,6 +28,9 @@ export interface FlashRequest {
   model?: string;       // id du modèle de style ; sinon style par défaut
   /** COMPLET (défaut) ou DIFFERENTIEL : seulement ce qui a changé depuis la dernière diffusion. */
   mode?: 'COMPLET' | 'DIFFERENTIEL';
+  /** Position de l'appareil, quand le compte filtre par rayon ; omise sinon. */
+  lat?: number;
+  lon?: number;
 }
 
 export interface FlashModel {

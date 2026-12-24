@@ -27,7 +27,18 @@ export interface Me {
    * l'omet, d'où le repli dans `estProfessionnelAutoroute`.
    */
   professionnelAutoroute?: boolean;
+  /**
+   * Filtre géographique du compte : par zone de diffusion, ou par rayon autour
+   * de sa position. Facultatif — une API antérieure à la fonctionnalité l'omet,
+   * et l'on retombe alors sur le filtre par zone, qui est le comportement d'avant.
+   */
+  filtreMode?: FiltreMode;
+  /** Rayon en kilomètres, retenu avec le mode position. Défaut serveur : 10. */
+  rayonKm?: number;
 }
+
+/** Modes de filtrage proposés par le serveur. */
+export type FiltreMode = 'ZONE' | 'POSITION';
 
 /** Modes de connexion réellement proposés par ce déploiement. */
 export interface AuthMethods {
@@ -189,6 +200,17 @@ export class AuthService {
   async setZone(zone: string | null): Promise<void> {
     this._me.set(await firstValueFrom(
       this.http.put<Me>(`${this.base}/me/zone`, { zone })));
+  }
+
+  /**
+   * Choisit le filtre géographique du compte : par zone, ou par rayon.
+   *
+   * <p>Le rayon est mémorisé même en mode zone : repasser en position retrouve
+   * celui qu'on avait choisi, au lieu de revenir au défaut.
+   */
+  async setFiltre(mode: FiltreMode, rayonKm: number): Promise<void> {
+    this._me.set(await firstValueFrom(
+      this.http.put<Me>(`${this.base}/me/filtre`, { mode, rayonKm })));
   }
 
   /**
