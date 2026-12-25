@@ -48,7 +48,7 @@ import { IconeComponent } from '../../shared/icone.component';
           <label>
             <input type="radio" name="mode" value="position"
                    [checked]="mode() === 'POSITION'" (change)="mode.set('POSITION')" />
-            Autour de ma position
+            {{ professionnel() ? 'Autour de ma position, dans ma zone' : 'Autour de ma position' }}
           </label>
         </fieldset>
 
@@ -77,6 +77,18 @@ import { IconeComponent } from '../../shared/icone.component';
               }
             </div>
           </div>
+          @if (professionnel()) {
+            <p class="hint">
+              Votre zone reste appliquée : seuls les événements à la fois proches et
+              dans votre secteur sont retenus. Le rayon affine votre périmètre, il ne
+              l'élargit pas.
+            </p>
+          } @else {
+            <p class="hint">
+              Le rayon remplace votre zone : vous verrez ce qui est proche, y compris
+              sur un autre réseau.
+            </p>
+          }
           <p class="hint">
             Votre position est demandée à chaque flash, puis oubliée. Refusez-la et
             le filtre repasse sur votre zone le temps de ce flash.
@@ -145,6 +157,9 @@ export class ChoixZoneComponent {
   readonly close = output<void>();
   /** Émis une fois la zone enregistrée, pour que l'appelant poursuive son parcours. */
   readonly choisi = output<string | null>();
+
+  /** Un professionnel garde sa zone : le rayon s'y ajoute au lieu de la remplacer. */
+  protected readonly professionnel = this.auth.estProfessionnelAutoroute;
 
   protected readonly busy = signal(false);
   protected readonly erreur = signal('');
@@ -219,8 +234,8 @@ export class ChoixZoneComponent {
   }
 }
 
-/** Rayons proposés au choix, en kilomètres. */
-const RAYONS = [5, 10, 15, 20];
+/** Rayons proposés au choix, en kilomètres — même liste fermée que le serveur. */
+const RAYONS = [5, 10, 15, 20, 30, 50];
 
 /** Rayon retenu quand le compte n'a jamais réglé le sien — même défaut que le serveur. */
 const RAYON_DEFAUT = 10;

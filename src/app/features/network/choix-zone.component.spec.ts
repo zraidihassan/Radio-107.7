@@ -265,6 +265,30 @@ describe('ChoixZoneComponent', () => {
     expect(rayon(fixture, 20).classList).toContain('actif');
   });
 
+  it('annonce que le rayon complète la zone d’un professionnel', async () => {
+    const fixture = await monter('VINCI', { filtreMode: 'POSITION', rayonKm: 10 });
+
+    const texte = fixture.nativeElement.textContent as string;
+    expect(texte).toContain('Autour de ma position, dans ma zone');
+    expect(texte).toContain('Votre zone reste appliquée');
+  });
+
+  it('annonce que le rayon remplace la zone d’un auditeur', async () => {
+    const fixture = await monter('AUTRES', { filtreMode: 'POSITION', rayonKm: 10 });
+
+    const texte = fixture.nativeElement.textContent as string;
+    expect(texte).not.toContain('dans ma zone');
+    expect(texte).toContain('Le rayon remplace votre zone');
+  });
+
+  it('propose les grands rayons', async () => {
+    const fixture = await monter('VINCI');
+
+    mode(fixture, 'position').dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(rayon(fixture, 50)).toBeTruthy();
+  });
+
   it('retrouve le rayon mémorisé, même hors des valeurs courantes', async () => {
     const fixture = await monter('VINCI', { filtreMode: 'POSITION', rayonKm: 35 });
 
