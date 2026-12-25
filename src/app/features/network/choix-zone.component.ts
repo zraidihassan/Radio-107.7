@@ -90,8 +90,8 @@ import { IconeComponent } from '../../shared/icone.component';
             </p>
           }
           <p class="hint">
-            Votre position est demandée à chaque flash, puis oubliée. Refusez-la et
-            le filtre repasse sur votre zone le temps de ce flash.
+            Votre position est demandée à chaque flash, puis oubliée. Sans elle, le
+            flash est refusé : le rayon ne s'applique pas autrement.
           </p>
         }
 

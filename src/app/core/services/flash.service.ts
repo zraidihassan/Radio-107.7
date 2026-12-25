@@ -48,9 +48,15 @@ export class FlashService {
           let demande = request;
           if (this.auth.me()?.filtreMode === 'POSITION') {
             const p = await this.position.actuelle();
-            if (p) {
-              demande = { ...request, lat: p.lat, lon: p.lon };
+            if (!p) {
+              // Sans position, le serveur retomberait sur la seule zone : un compte
+              // réglé à cinq kilomètres recevrait alors des événements à quatre cents.
+              observer.error(new Error(
+                'Position indisponible : le filtre par rayon ne peut pas s’appliquer. '
+                + 'Autorisez la localisation, ou choisissez le filtre par zone.'));
+              return;
             }
+            demande = { ...request, lat: p.lat, lon: p.lon };
           }
           const corpsDemande = JSON.stringify(demande);
           const reponse = await fetch(`${this.base}/flash/stream`, {

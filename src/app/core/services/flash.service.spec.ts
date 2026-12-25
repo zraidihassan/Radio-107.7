@@ -106,15 +106,16 @@ describe('FlashService — flux de génération', () => {
     expect(JSON.parse(options.body as string)).toEqual({ lat: 45.5, lon: 4.3 });
   });
 
-  it('produit le flash sans position quand elle est refusée', async () => {
+  it('refuse le flash quand la position est indisponible en mode rayon', async () => {
     await session('POSITION');
     geolocalisation(true);
     const espion = espionnerFetch(() => flux([]));
 
-    await derouler();
+    const { erreur } = await derouler();
 
-    const options = espion.calls.mostRecent().args[1] as RequestInit;
-    expect(JSON.parse(options.body as string)).toEqual({});
+    // Rien ne part : la zone ne doit pas se substituer au rayon.
+    expect(espion.calls.count()).toBe(0);
+    expect(erreur?.message).toContain('Position indisponible');
   });
 
   it('vise la route en flux', async () => {
