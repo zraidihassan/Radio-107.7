@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { AuthService, FiltreMode } from '../../core/services/auth.service';
 import { NetworkService } from '../../core/services/network.service';
+import { PositionService } from '../../core/services/position.service';
 import { ConcessionZone } from '../../core/models/network.models';
 import { IconeComponent } from '../../shared/icone.component';
 
@@ -93,6 +94,15 @@ import { IconeComponent } from '../../shared/icone.component';
             Votre position est demandée à chaque flash, puis oubliée. Sans elle, le
             flash est refusé : le rayon ne s'applique pas autrement.
           </p>
+          <div class="full">
+            <button type="button" class="ghost" [disabled]="essaiPosition()"
+                    (click)="testerPosition()">
+              {{ essaiPosition() ? 'Recherche de votre position…' : 'Tester ma localisation' }}
+            </button>
+          </div>
+          @if (resultatPosition(); as r) {
+            <p class="hint" role="status">{{ r }}</p>
+          }
         }
 
         @if (erreur(); as e) {
@@ -161,8 +171,12 @@ export class ChoixZoneComponent {
   /** Un professionnel garde sa zone : le rayon s'y ajoute au lieu de la remplacer. */
   protected readonly professionnel = this.auth.estProfessionnelAutoroute;
 
+  private readonly position = inject(PositionService);
+
   protected readonly busy = signal(false);
   protected readonly erreur = signal('');
+  protected readonly essaiPosition = signal(false);
+  protected readonly resultatPosition = signal<string | null>(null);
   protected readonly selection = signal<string>(this.auth.me()?.zone ?? '');
   protected readonly mode = signal<FiltreMode>(this.auth.me()?.filtreMode ?? 'ZONE');
   protected readonly rayon = signal<number>(this.auth.me()?.rayonKm ?? RAYON_DEFAUT);
@@ -202,6 +216,25 @@ export class ChoixZoneComponent {
       // Référentiel indisponible : « tout le réseau » reste enregistrable.
       error: () => this.toutes.set([]),
     });
+  }
+
+  /**
+   * Demande la position pour de vrai et dit ce qui s'est passé.
+   *
+   * <p>C'est le seul moyen de vérifier l'autorisation avant le flash : le
+   * navigateur ne l'expose autrement qu'en cas de refus déjà enregistré.
+   */
+  protected async testerPosition(): Promise<void> {
+    if (this.essaiPosition()) {
+      return;
+    }
+    this.essaiPosition.set(true);
+    this.resultatPosition.set(null);
+    try {
+      this.resultatPosition.set(this.position.message(await this.position.actuelle()));
+    } finally {
+      this.essaiPosition.set(false);
+    }
   }
 
   protected fermer(): void {

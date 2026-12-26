@@ -67,7 +67,7 @@ describe('FlashService — flux de génération', () => {
       configurable: true,
       value: {
         getCurrentPosition: (ok: PositionCallback, ko: PositionErrorCallback) =>
-          refus ? ko({} as GeolocationPositionError)
+          refus ? ko({ code: 1 } as GeolocationPositionError)
                : ok({ coords: { latitude: 45.5, longitude: 4.3 } } as GeolocationPosition),
       },
     });
@@ -115,7 +115,7 @@ describe('FlashService — flux de génération', () => {
 
     // Rien ne part : la zone ne doit pas se substituer au rayon.
     expect(espion.calls.count()).toBe(0);
-    expect(erreur?.message).toContain('Position indisponible');
+    expect(erreur?.message).toContain('Localisation bloquée');
   });
 
   it('vise la route en flux', async () => {

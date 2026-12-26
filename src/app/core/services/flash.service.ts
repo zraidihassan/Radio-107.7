@@ -48,12 +48,12 @@ export class FlashService {
           let demande = request;
           if (this.auth.me()?.filtreMode === 'POSITION') {
             const p = await this.position.actuelle();
-            if (!p) {
+            if (p.etat !== 'ok') {
               // Sans position, le serveur retomberait sur la seule zone : un compte
               // réglé à cinq kilomètres recevrait alors des événements à quatre cents.
-              observer.error(new Error(
-                'Position indisponible : le filtre par rayon ne peut pas s’appliquer. '
-                + 'Autorisez la localisation, ou choisissez le filtre par zone.'));
+              observer.error(new Error(this.position.message(p)
+                + ' Le rayon ne peut pas s’appliquer : autorisez la localisation, '
+                + 'ou repassez en filtre par zone.'));
               return;
             }
             demande = { ...request, lat: p.lat, lon: p.lon };
